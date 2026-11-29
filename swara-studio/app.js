@@ -2,7 +2,7 @@ import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsB
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
 import {createTools} from './tools.js?v=20261129-3';
 import {createPracticeSession} from './session.js?v=20261129-2';
-import {createSaraliVarasai} from './sarali.js?v=20261129-3';
+import {createSaraliVarasai} from './sarali.js?v=20261129-4';
 import {createAlankaras} from './alankara.js?v=20261129-2';
 import {selectionFields,SHRUTHIS} from './selection.js?v=20261122-8';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261127-12';

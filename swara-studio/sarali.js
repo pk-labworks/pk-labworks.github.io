@@ -180,7 +180,8 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
       if(phase==='sing')setPitchCircleNote(host,'sarali',noteKey);
       $('sarali-current').textContent=cueLabels[current];
       $('sarali-count').textContent=`Line ${lineIndex+1} of ${lineCount}${groupLabel?` · ${groupLabel}`:''} · ${phase==='listen'?'Listen':'Sing'}${maxAttempts>1?` · try ${attempt} of ${maxAttempts}`:''}`;
-      $('sarali-status').textContent=`${phase==='listen'?'Listen to':'Sing'} ${groupLabel?groupLabel.toLowerCase()+' of ':''}line ${lineIndex+1} of ${lineCount}${maxAttempts>1?` · try ${attempt} of ${maxAttempts}`:''}.`;
+      const location=groupLabel&&groupLabel!=='Full line'?`${groupLabel.toLowerCase()} in line ${lineIndex+1} of ${lineCount}`:`line ${lineIndex+1} of ${lineCount}`;
+      $('sarali-status').textContent=`${phase==='listen'?'Listen to':'Sing'} ${location}${maxAttempts>1?` · try ${attempt} of ${maxAttempts}`:''}.`;
       const phaseProgress=phase==='listen'?.5*Math.min(1,elapsed/duration):.5+.5*Math.min(1,elapsed/duration);
       $('sarali-progress-fill').style.width=`${100*(progressIndex+phaseProgress)/progressCount}%`;
       host.querySelectorAll('[data-sarali-beat]').forEach(note=>{
