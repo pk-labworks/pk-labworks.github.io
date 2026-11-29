@@ -61,7 +61,7 @@ export function createTools({sound,getSettings,getNotes,onSelection}){
   function findView(){
     const status=findPending?'Connecting to microphone…':finding?'Sing “aaa” comfortably.':findError;
     const suggestion=findResult?`<div class="tool-find-result"><span class="label">SUGGESTED BASE SHRUTHI</span><strong>${noteName(findResult.base)}</strong><p>Try this as your Sa. You can change it anytime.</p><button class="primary-button" id="tool-find-use" type="button" ${getSettings().base===findResult.base?'disabled':''}>${getSettings().base===findResult.base?'Using this shruthi':`Use ${noteName(findResult.base)}`}</button></div>`:'';
-    return `<div class="tool-surface tool-find"><div class="tool-surface-heading">${toolHeading()}</div><div class="tool-find-actions"><button class="primary-button" id="tool-find-start" type="button">${findPending||finding?'Stop':'Start'}</button><span id="tool-find-status" role="status">${status}</span></div><div class="tool-find-progress" role="progressbar" aria-label="Singing time" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="tool-find-progress-fill"></i></div>${suggestion}<p class="tool-caption">The suggestion uses pitch measurements from this attempt. Audio is not saved.</p></div>`;
+    return `<div class="tool-surface tool-find"><div class="tool-find-actions"><button class="primary-button" id="tool-find-start" type="button">${findPending||finding?'Stop':'Start'}</button><span id="tool-find-status" role="status">${status}</span></div><div class="tool-find-progress" role="progressbar" aria-label="Singing time" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="tool-find-progress-fill"></i></div>${suggestion}<p class="tool-caption">The suggestion uses pitch measurements from this attempt. Audio is not saved.</p></div>`;
   }
   function clearLive(){
     const note=host.querySelector('#tool-live-note');if(!note)return;
@@ -187,7 +187,7 @@ export function createTools({sound,getSettings,getNotes,onSelection}){
   }
   function render(){
     const finding=mode==='find';
-    host.innerHTML=`<p class="eyebrow">${finding?'LEARNING PATH · 01':'SWARA TOOLS'}</p><h1 class="progress-intro">${finding?'Find my shruthi.':'Explore every pitch.'}</h1><p class="page-description">${finding?'Sing “aaa” at an easy, steady pitch for five seconds.':'Sing to see your pitch or play a swara.'}</p>${finding?'':`<div class="tool-tabs" role="tablist" aria-label="Swara tools"><button role="tab" data-tool="see" aria-selected="${mode==='see'}">Sing</button><button role="tab" data-tool="play" aria-selected="${mode==='play'}">Play</button></div>`}${mode==='see'?liveView():finding?findView():piano()}`;
+    host.innerHTML=`<p class="eyebrow">${finding?'LEARNING PATH · 01':'SWARA TOOLS'}</p><h1 class="progress-intro">${finding?'Find my shruthi.':'Explore every pitch.'}</h1><p class="page-description">${finding?'Sing “aaa” comfortably for five seconds. I’ll suggest your ideal shruthi.':'Sing to see your pitch or play a swara.'}</p>${finding?'':`<div class="tool-tabs" role="tablist" aria-label="Swara tools"><button role="tab" data-tool="see" aria-selected="${mode==='see'}">Sing</button><button role="tab" data-tool="play" aria-selected="${mode==='play'}">Play</button></div>`}${mode==='see'?liveView():finding?findView():piano()}`;
     if(mode==='see')requestAnimationFrame(()=>{if(!host.hidden)drawTrace();});
   }
   function openFind(){stop();mode='find';}
