@@ -51,7 +51,7 @@ function setPhase(next,label,time=''){
   $('note-stage').classList.toggle('recording',next==='recording');
   $('begin').innerHTML=busy()
     ?'<span>Stop practice</span><span aria-hidden="true">■</span>'
-    :`<span>${isIdentification()?(next==='result'?'Try again':'Listen'):singButtonLabel()}</span>`;
+    :`<span>${isIdentification()?(next==='result'?'Try again':'Listen'):isMemory()?singButtonLabel():'Listen and Sing'}</span>`;
   const playLabel=next==='reference'?'Stop':'Play';
   $('preview-note').querySelector('span').textContent=playLabel;
   $('preview-note').setAttribute('aria-label',next==='reference'?'Stop playing the swaras':`Play the ${targets.length===1?'swara':'swaras'}`);
