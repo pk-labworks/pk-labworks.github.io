@@ -1,9 +1,9 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261127-6';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
-import {createTools} from './tools.js?v=20261128-1';
-import {createPracticeSession} from './session.js?v=20261129-1';
-import {createSaraliVarasai} from './sarali.js?v=20261127-12';
-import {createAlankaras} from './alankara.js?v=20261127-12';
+import {createTools} from './tools.js?v=20261129-2';
+import {createPracticeSession} from './session.js?v=20261129-2';
+import {createSaraliVarasai} from './sarali.js?v=20261129-2';
+import {createAlankaras} from './alankara.js?v=20261129-2';
 import {selectionFields,SHRUTHIS} from './selection.js?v=20261122-8';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261127-12';
 const $=id=>document.getElementById(id);
@@ -99,7 +99,7 @@ function chooseExercise(){
 }
 function renderExercise(newSequence=true){
   stopComparison();
-  if(newSequence)chooseExercise();responseTargets=mode==='sing'?[0,...targets]:[...targets];totalSeconds=Number(settings.response)*responseTargets.length;const [eyebrow,title,description]=titles[step];$('step-eyebrow').textContent=`STEP 0${step+3} / ${eyebrow}`;$('page-title').textContent=title;$('page-title').classList.toggle('long-title',step>1);$('page-description').textContent=isIdentification()?`You will hear your base Sa, then ${senseCount()}. Name only ${step===1?'the swara':'those swaras in order'} after Sa.`:isMemory()?{1:'Hear Sa, then sing the shown swara.',2:'Hear Sa, then sing the two shown swaras in order.',3:'Hear Sa, then sing the three shown swaras in order.'}[step]:description;
+  if(newSequence)chooseExercise();responseTargets=mode==='sing'?[0,...targets]:[...targets];totalSeconds=Number(settings.response)*responseTargets.length;const [eyebrow,title,description]=titles[step];$('step-eyebrow').textContent=`STEP 0${step+4} / ${eyebrow}`;$('page-title').textContent=title;$('page-title').classList.toggle('long-title',step>1);$('page-description').textContent=isIdentification()?`You will hear your base Sa, then ${senseCount()}. Name only ${step===1?'the swara':'those swaras in order'} after Sa.`:isMemory()?{1:'Hear Sa, then sing the shown swara.',2:'Hear Sa, then sing the two shown swaras in order.',3:'Hear Sa, then sing the three shown swaras in order.'}[step]:description;
   $('sequential-option').hidden=step!==1;$('practice-sequential').checked=settings.sequential;
   $('include-lower').checked=settings.ranges[step].lower;$('include-upper').checked=settings.ranges[step].upper;
   const concealed=isIdentification();
@@ -323,7 +323,7 @@ function showView(next){
   }
   view=next;
   document.querySelectorAll('.view').forEach(el=>el.hidden=el.id!==`${next}-view`);
-  document.querySelectorAll('[data-view]').forEach(el=>{const active=el.dataset.view===next&&!(next==='session'&&session?.isWarmup());el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
+  document.querySelectorAll('[data-view]').forEach(el=>{const active=el.dataset.view===next&&!(next==='session'&&session?.isWarmup())&&!(next==='tools'&&tools?.isFind());el.classList.toggle('active',active);el.setAttribute('aria-current',active?'page':'false');});
   syncPath();
   if(next==='progress')renderProgress();
   if(next==='library')renderLibrary();
@@ -356,7 +356,7 @@ function renderLibrary(){
   $('library-view').querySelectorAll('[data-practice-raga]').forEach(button=>button.onclick=()=>{selectRaga(button.dataset.practiceRaga);showView('practice');});
   $('library-view').querySelectorAll('[data-library-note]').forEach(b=>b.onclick=async()=>{await sound.unlock();sound.stopNotes();const note=SWARAS[Number(b.dataset.libraryNote)];sound.reference(settings.base+note.offset,referenceDuration(),note.variant);});
 }
-function syncPath(){document.querySelectorAll('[data-step]').forEach(b=>b.classList.toggle('active',view==='practice'&&Number(b.dataset.step)===step));const warmup=document.querySelector('[data-warmup]'),active=view==='session'&&session?.isWarmup();warmup.classList.toggle('active',active);warmup.setAttribute('aria-current',active?'page':'false');document.querySelectorAll('[data-mode]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.mode===mode));b.textContent=({sing:'Learn',name:'Sense',memory:'Recall'})[b.dataset.mode];});}
+function syncPath(){document.querySelectorAll('[data-step]').forEach(b=>b.classList.toggle('active',view==='practice'&&Number(b.dataset.step)===step));const warmup=document.querySelector('[data-warmup]'),active=view==='session'&&session?.isWarmup();warmup.classList.toggle('active',active);warmup.setAttribute('aria-current',active?'page':'false');const find=document.querySelector('[data-find-shruthi]'),finding=view==='tools'&&tools?.isFind();find.classList.toggle('active',finding);find.setAttribute('aria-current',finding?'page':'false');document.querySelectorAll('[data-mode]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.mode===mode));b.textContent=({sing:'Learn',name:'Sense',memory:'Recall'})[b.dataset.mode];});}
 function openSettings(){if(busy())return;stopComparison();if(view==='tools')tools?.stop();if(view==='session')session?.stop();if(view==='sarali')sarali?.stop();if(view==='alankara')alankara?.stop();updateConfig();$('settings-dialog').showModal();}
 $('settings-open').onclick=openSettings;
 $('practice-selection').addEventListener('change',()=>setSelection({base:Number($('practice-base').value),raga:$('practice-raga').value}));
@@ -382,8 +382,9 @@ $('begin').onclick=()=>{if(phase==='result')attempt++;begin();};$('preview-note'
 // Tabs follow standard keyboard behavior as well as pointer interaction.
 const tabs=[...document.querySelectorAll('[data-mode]')];tabs.forEach((b,i)=>{b.onclick=()=>{if(mode===b.dataset.mode)return;cancelExercise();mode=b.dataset.mode;attempt=1;samples=[];syncPath();renderExercise(false);if(mode==='sing')begin();};b.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const index=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[index].focus();tabs[index].click();}};});
 document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{cancelExercise();step=Number(b.dataset.step);mode='sing';attempt=1;sequenceCursor=0;samples=[];syncPath();renderExercise();showView('practice');begin();});
+document.querySelector('[data-find-shruthi]').onclick=()=>{tools.openFind();showView('tools');};
 document.querySelector('[data-warmup]').onclick=()=>{session.loadWarmup({base:settings.base,raga:settings.raga});showView('session');};
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='session')session.openBuilder();showView(b.dataset.view);});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='session')session.openBuilder();if(b.dataset.view==='tools')tools.openTools();showView(b.dataset.view);});
 document.querySelector('.brand').onclick=e=>{e.preventDefault();showView('practice');};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(busy())cancelExercise();stopComparison();tools?.stop();session?.stop();sarali?.stop();alankara?.stop();}});
 window.addEventListener('pagehide',()=>{stopComparison();session?.stop();sarali?.stop();alankara?.stop();sound.shutdown();});

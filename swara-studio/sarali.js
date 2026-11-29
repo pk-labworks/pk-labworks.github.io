@@ -106,7 +106,7 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
   function render(){
     if(running)stop();
     const settings=getSettings(),raga=RAGAS[settings.raga],pattern=saraliPattern(settings.raga,selected);
-    host.innerHTML=`<div class="session-heading"><p class="eyebrow">LEARNING PATH · 02</p><h1>Sarali Varasai.</h1></div>
+    host.innerHTML=`<div class="session-heading"><p class="eyebrow">LEARNING PATH · 03</p><h1>Sarali Varasai.</h1></div>
       <div class="sarali-panel"><div class="sarali-top">${selectionFields('sarali',settings)}</div>
       <p class="sarali-scale">${raga.notes.map(note=>note.variant).join(' &nbsp; ')}</p>
       <p class="sarali-instruction">Listen and Sing plays each line first. Sing gives a four-beat count-in at the start, then beat clicks at the set tempo without swara playback.</p>
