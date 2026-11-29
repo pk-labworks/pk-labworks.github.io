@@ -29,6 +29,11 @@ const busy=()=>!['idle','result'].includes(phase);
 const tolerance=()=>({beginner:35,intermediate:25,advanced:15})[settings.level];
 const noteReadout=index=>`${swaraLabel(index)} · ${noteName(settings.base+SWARAS[index].offset)} · ${swaraHz(settings.base,index).toFixed(2)} Hz`;
 const swaraLabel=index=>SWARAS[index].offset===12?'Upper Sa':SWARAS[index].name+SWARAS[index].variant.slice(1);
+const singButtonLabel=()=>{
+  const names=targets.map(index=>SWARAS[index].name);
+  const phrase=names.length<3?names.join(' and '):`${names.slice(0,-1).join(', ')} and ${names.at(-1)}`;
+  return `I will play Sa you sing ${phrase}`;
+};
 function save(){try{localStorage.setItem('swara-studio-v1',JSON.stringify({settings,history:history.slice(-500)}));}catch{toast('Device storage is unavailable. This session will remain open, but progress may not be saved.');}}
 let toastTimer;
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,5500);}
@@ -46,7 +51,7 @@ function setPhase(next,label,time=''){
   $('note-stage').classList.toggle('recording',next==='recording');
   $('begin').innerHTML=busy()
     ?'<span>Stop practice</span><span aria-hidden="true">■</span>'
-    :`<span>${isIdentification()?(next==='result'?'Try again':'Listen'):'Listen and Sing'}</span>`;
+    :`<span>${isIdentification()?(next==='result'?'Try again':'Listen'):singButtonLabel()}</span>`;
   const playLabel=next==='reference'?'Stop':'Play';
   $('preview-note').querySelector('span').textContent=playLabel;
   $('preview-note').setAttribute('aria-label',next==='reference'?'Stop playing the swaras':`Play the ${targets.length===1?'swara':'swaras'}`);
