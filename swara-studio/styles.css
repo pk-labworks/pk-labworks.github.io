@@ -434,7 +434,11 @@ dialog{max-height:calc(100vh - 32px);overflow-y:auto}
 #sarali-stage .sarali-score{min-height:154px}
 #sarali-stage .pattern-line-feedback{min-height:75px}
 #sarali-stage .pattern-line-feedback[hidden]{display:flex!important;visibility:hidden}
-#sarali-stage .line-live-readout[hidden]{display:block!important;visibility:hidden}
+#sarali-stage .line-live-readout{display:grid;grid-template-columns:minmax(0,1fr) 80px;grid-template-rows:auto auto;align-items:center;gap:2px 10px;min-height:112px;margin-top:8px;padding:8px 12px}
+#sarali-stage .line-live-readout[hidden]{display:grid!important;visibility:hidden}
+#sarali-stage .swara-live-note-row{grid-column:1;grid-row:1}
+#sarali-stage .pitch-feedback-circle{grid-column:2;grid-row:1 / span 2;width:76px;height:76px;margin:0}
+#sarali-stage .line-live-cents{grid-column:1;grid-row:2;margin:0}
 .topbar .drone-button{min-height:38px;padding:5px 9px;border:1px solid var(--line);border-radius:20px;background:#f8f8f1;gap:7px;font-size:10px;line-height:1.1;white-space:nowrap}
 .topbar .drone-button[aria-pressed=true]{border-color:#a8c4a3;background:#e6f0e1;color:#244c35}
 .topbar .drone-button small{margin-top:2px;font-size:9px}
