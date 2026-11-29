@@ -79,16 +79,16 @@ export const shouldRepeatLine=(score,attempt)=>score<PASSING_LINE_SCORE&&attempt
 
 export function createPracticeSession({sound,getSettings,onSelection}){
   const host=document.getElementById('session-view');
-  const defaults=()=>({base:getSettings().base,raga:getSettings().raga,tempo:50,notes:'',name:'',savedId:null,source:''});
+  const defaults=()=>({base:getSettings().base,raga:getSettings().raga,tempo:25,notes:'',name:'',savedId:null,source:''});
   let savedExercises=[];
   try{
     const stored=JSON.parse(localStorage.getItem(SAVED_KEY)||'[]');
-    if(Array.isArray(stored))savedExercises=stored.filter(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&item.name.length<=60&&SHRUTHIS.includes(item.base)&&RAGAS[item.raga]&&Number.isInteger(item.tempo)&&item.tempo>=30&&item.tempo<=300&&typeof item.notes==='string'&&item.notes.length<=8192).slice(0,MAX_SAVED);
+    if(Array.isArray(stored))savedExercises=stored.filter(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&item.name.length<=60&&SHRUTHIS.includes(item.base)&&RAGAS[item.raga]&&Number.isInteger(item.tempo)&&item.tempo>=25&&item.tempo<=300&&typeof item.notes==='string'&&item.notes.length<=8192).slice(0,MAX_SAVED);
   }catch{}
   let state=defaults(),builderState=null;
   try{
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
-    if(saved&&SHRUTHIS.includes(saved.base)&&RAGAS[saved.raga]&&Number.isInteger(saved.tempo)&&saved.tempo>=30&&saved.tempo<=300&&typeof saved.notes==='string'&&saved.notes.length<=8192){state={...defaults(),...saved,base:getSettings().base,raga:getSettings().raga};delete state.sound;}
+    if(saved&&SHRUTHIS.includes(saved.base)&&RAGAS[saved.raga]&&Number.isInteger(saved.tempo)&&saved.tempo>=25&&saved.tempo<=300&&typeof saved.notes==='string'&&saved.notes.length<=8192){state={...defaults(),...saved,base:getSettings().base,raga:getSettings().raga};delete state.sound;}
   }catch{}
   if(!savedExercises.some(exercise=>exercise.id===state.savedId))state.savedId=null;
   let running=false,runId=0,frame=0,micController=null,micActive=false,micBuffer=null,lastMicFrame=0,previousMidi=null,lastVoiceAt=0,feedbackStop=null;
@@ -103,7 +103,7 @@ export function createPracticeSession({sound,getSettings,onSelection}){
     host.innerHTML=`<div class="session-heading"><p class="eyebrow">${state.source===WARMUP_TITLE?'STEP 02 / WARMUP':'LEARNING PATH · 08'}</p><h1>${state.source===WARMUP_TITLE?WARMUP_TITLE:'Build your own phrases.'}</h1><p id="session-source" class="session-source" hidden></p></div>
       <div class="session-builder">${state.source===WARMUP_TITLE?`<div class="warmup-patterns" role="group" aria-label="Warmup pattern">${WARMUP_PATTERNS.map((pattern,index)=>`<button type="button" data-warmup-pattern="${index}" aria-label="${String(index+1).padStart(2,'0')} ${pattern.label}" title="${pattern.label}" aria-pressed="${state.notes===pattern.notes}"><span>${String(index+1).padStart(2,'0')}</span><strong>${pattern.shortLabel}</strong></button>`).join('')}</div>`:''}<div class="saved-exercises"><div class="saved-exercises-heading"><strong>Saved exercises</strong><span id="session-saved-count">0 / 25</span></div><div class="saved-exercises-controls"><select id="session-saved" aria-label="Choose a saved exercise"><option value="">Choose a saved exercise…</option></select><button id="session-new" class="secondary-button" type="button">New</button><button id="session-delete" class="secondary-button" type="button" disabled>Delete</button></div><p>Choose an exercise to load its notes, raga, shruthi, and tempo.</p></div><div class="session-fields">
         ${selectionFields('session',state)}
-        <label>Tempo (BPM)<input id="session-tempo" type="number" min="30" max="300" step="1" inputmode="numeric"></label>
+        <label>Tempo (BPM)<input id="session-tempo" type="number" min="25" max="300" step="1" inputmode="numeric"></label>
       </div><label class="session-notes-label" for="session-notes">Swaras</label>
       <textarea id="session-notes" rows="3" spellcheck="false" placeholder="P_ D2_ S R2 G3 P&#10;S' R2' G3' P' G3' R2'"></textarea>
       <p class="session-octave-cue">Lower: _ · Higher: ' · Next Sa: ''</p>
@@ -166,7 +166,7 @@ export function createPracticeSession({sound,getSettings,onSelection}){
   }
   function newExercise(){
     if(running)return;
-    state={...state,name:'',notes:'',savedId:null,source:''};save();render();$('session-notes').focus();
+    state={...state,tempo:25,name:'',notes:'',savedId:null,source:''};save();render();$('session-notes').focus();
   }
   function deleteSavedExercise(){
     const exercise=savedExercises.find(item=>item.id===state.savedId);
@@ -183,7 +183,7 @@ export function createPracticeSession({sound,getSettings,onSelection}){
     $('session-swatches').innerHTML=notes.map(note=>`<button type="button" data-code="${code(note)}" aria-label="Add ${swaraLabel(note)}">${code(note)}</button>`).join('');
   }
   function readLines(){
-    if(!Number.isInteger(state.tempo)||state.tempo<30||state.tempo>300)throw new Error('Choose a tempo from 30 to 300 BPM.');
+    if(!Number.isInteger(state.tempo)||state.tempo<25||state.tempo>300)throw new Error('Choose a tempo from 25 to 300 BPM.');
     const rows=state.notes.split(/\r?\n/).map(row=>row.trim()).filter(Boolean);
     if(!rows.length)throw new Error('Enter at least one line of swaras.');
     const lines=rows.map(row=>({indices:parseSwaraSequence(row,RAGAS[state.raga]),tokens:sequenceTokens(row)}));
@@ -282,7 +282,8 @@ export function createPracticeSession({sound,getSettings,onSelection}){
     hostResults.hidden=false;
     if(!scored){hostResults.innerHTML='<h2>Practice complete</h2><p>Turn on “Show my sung note” and allow microphone access to get a score and note guidance.</p>';hostResults.scrollIntoView({block:'nearest'});return;}
     const best=results.map(result=>result.attempts.reduce((winner,attempt)=>!winner||attempt.score>winner.score?attempt:winner,null));
-    const score=Math.round(best.reduce((sum,line)=>sum+line.score,0)/best.length);
+    const average=Math.round(best.reduce((sum,line)=>sum+line.score,0)/best.length);
+    const score=best.some(line=>line.score<60)?Math.min(average,59):average;
     const weakLines=best.map((line,index)=>({line,index})).filter(({line})=>line.score<60).map(({index})=>index+1);
     hostResults.innerHTML=`<h2>Session score: ${score}%</h2><p>${justSing?'One attempt':'Best attempt'} on each line · pitch within ±${tolerance} cents of the target.</p>${justSing?playbackButtons('Play what you sang',!!recording):''}<div class="session-result-lines">${best.map((line,index)=>{
       const weak=line.details.map((note,position)=>({note,position})).filter(({note})=>note.score<60);
@@ -377,7 +378,7 @@ export function createPracticeSession({sound,getSettings,onSelection}){
   render();
   function loadWarmup({base,raga}){
     stop();if(state.source!==WARMUP_TITLE)builderState={...state};
-    state={...defaults(),base,raga,notes:WARMUP_PATTERNS[0].notes,tempo:30,source:WARMUP_TITLE};render();
+    state={...defaults(),base,raga,notes:WARMUP_PATTERNS[0].notes,source:WARMUP_TITLE};render();
   }
   function openBuilder(){
     if(state.source!==WARMUP_TITLE)return;

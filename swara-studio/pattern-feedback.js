@@ -1,4 +1,4 @@
-import {scorePhraseLine} from './session.js?v=20261127-12';
+import {scorePhraseLine} from './session.js?v=20261129-5';
 
 const noteLabel=note=>note.offset===12?'Upper Sa':note.variant;
 
@@ -15,15 +15,15 @@ export function scorePatternLine(samples,beats,beatSeconds,base,notes,tolerance,
 
 export const shouldRetryPatternLine=(score,attempt)=>score<60&&attempt<3;
 
-export function lineFeedbackMarkup(lineIndex,attempt,result,notes,{singlePass=false,lastLine=false}={}){
-  const weak=[...new Set(result.details.filter(item=>item.score<60).map(item=>noteLabel(notes[item.index])))];
-  const advance=lastLine?'See your pattern score.':'Continue to the next line.';
+export function lineFeedbackMarkup(lineIndex,attempt,result,notes,{singlePass=false,lastLine=false,groupLabel=''}={}){
+  const weak=result.details.map((item,position)=>({item,position})).filter(({item})=>item.score<60).map(({item,position})=>`${groupLabel?`note ${position+1} `:''}${noteLabel(notes[item.index])} (${item.score}%)`);
+  const advance=groupLabel?'Continue to the next group.':lastLine?'See your pattern score.':'Continue to the next line.';
   const next=singlePass
     ?result.score<60?`${advance} You can practice this pattern with Listen and Sing.`:advance
     :shouldRetryPatternLine(result.score,attempt)
-    ?`Listen and sing this line again · try ${attempt+1} of 3.`
+    ?`Listen and sing this ${groupLabel?'group':'line'} again · try ${attempt+1} of 3.`
     :result.score<60?`${advance} Revisit this one after the pattern.`:advance;
-  return `<strong>Line ${lineIndex+1}: ${result.score}%</strong><span>${singlePass?'Sing':`Try ${attempt} of 3`}</span><p>${weak.length?`Practice ${weak.join(', ')}. `:''}${next}</p>`;
+  return `<strong>Line ${lineIndex+1}${groupLabel?` · ${groupLabel}`:''}: ${result.score}%</strong><span>${singlePass?'Sing':`Try ${attempt} of 3`}</span><p>${weak.length?`Below 60%: ${weak.join(', ')}. `:''}${next}</p>`;
 }
 
 export function patternSummaryMarkup(results,notes,tolerance,{singlePass=false,playbackMarkup=''}={}){
@@ -31,7 +31,8 @@ export function patternSummaryMarkup(results,notes,tolerance,{singlePass=false,p
     return '<h2>Practice complete</h2><p>Allow microphone access to see a score and note guidance next time.</p>';
   }
   const best=results.map(line=>line.attempts.reduce((winner,attempt)=>attempt.score>winner.score?attempt:winner));
-  const score=Math.round(best.reduce((sum,line)=>sum+line.score,0)/best.length);
+  const average=Math.round(best.reduce((sum,line)=>sum+line.score,0)/best.length);
+  const score=best.some(line=>line.score<60)?Math.min(average,59):average;
   const weakLines=best.map((line,index)=>line.score<60?index+1:null).filter(Boolean);
   const weakNotes=[...new Set(best.flatMap(line=>line.details.filter(item=>item.score<60).map(item=>noteLabel(notes[item.index]))))];
   const guidance=weakLines.length

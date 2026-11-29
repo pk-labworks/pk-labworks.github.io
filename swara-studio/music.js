@@ -83,18 +83,21 @@ export function detectPitch(buffer,sampleRate){
   const refined=found+(denominator?(c-a)/denominator:0);
   return {hz:sampleRate/refined,confidence:1-b,rms};
 }
-export function scorePitch(samples,targets,secondsPerNote,base,tolerance,notes=RAGAS[DEFAULT_RAGA].notes){
+export function scorePitch(samples,targets,secondsPerNote,base,tolerance,notes=RAGAS[DEFAULT_RAGA].notes,passingScore=70){
+  const onset=Math.min(.25,secondsPerNote*.2);
   const details=targets.map((index,n)=>{
-    // Ignore the first 250 ms of each response window to allow an onset/transition.
-    const frames=samples.filter(p=>p.t>=n*secondsPerNote+.25&&p.t<(n+1)*secondsPerNote&&p.hz);
+    // Leave a short transition window, even when a fast tempo makes the beat less than 250 ms.
+    const frames=samples.filter(p=>p.t>=n*secondsPerNote+onset&&p.t<(n+1)*secondsPerNote&&p.hz);
     const target=swaraHz(base,index,notes), deviations=frames.map(p=>centsBetween(p.hz,target));
     const center=median(deviations), spread=center===null?null:median(deviations.map(d=>Math.abs(d-center)));
-    const accuracy=frames.length?Math.round(100*deviations.filter(d=>Math.abs(d)<=tolerance).length/frames.length):0;
-    const coverage=Math.min(1,frames.length/((secondsPerNote-.25)*16));
-    const held=frames.length>=8;
-    return {index,accuracy:held?accuracy:0,cents:center,stability:spread,coverage,detected:held,pass:held&&accuracy>=70&&coverage>=.2};
+    const pitchAccuracy=frames.length?100*deviations.filter(d=>Math.abs(d)<=tolerance).length/frames.length:0;
+    const coverage=Math.min(1,frames.length/Math.max(1,(secondsPerNote-onset)*16));
+    const held=frames.length>=Math.min(8,Math.max(2,Math.ceil((secondsPerNote-onset)*8)));
+    const accuracy=held?Math.round(pitchAccuracy*coverage):0;
+    return {index,accuracy,cents:center,stability:spread,coverage,detected:held,pass:accuracy>=passingScore};
   });
-  const accuracy=Math.round(details.reduce((sum,d)=>sum+d.accuracy,0)/details.length);
+  const average=Math.round(details.reduce((sum,d)=>sum+d.accuracy,0)/details.length);
+  const accuracy=details.some(note=>note.accuracy<passingScore)?Math.min(average,passingScore-1):average;
   return {details,accuracy,pass:details.every(d=>d.pass),voiced:details.some(d=>d.detected)};
 }
 export class SoundEngine{
