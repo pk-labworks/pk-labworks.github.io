@@ -11,9 +11,9 @@ const SAVED_KEY='swara-studio-saved-exercises-v1';
 const MAX_BEATS=128;
 const MAX_SAVED=25;
 const PASSING_LINE_SCORE=60;
-const WARMUP_TITLE='Pa–Sa–Sa warmup';
+const WARMUP_TITLE='Sa–Pa–Sa warmup';
 const WARMUP_PATTERNS=[
-  {shortLabel:'Pa–Sa–Sa',label:'Lower Pa · Sa · Sa',notes:'P_ S S'},
+  {shortLabel:'Sa–Pa–Sa',label:'Sa · Pa · Sa',notes:'S P S'},
   {shortLabel:'Upper Sa',label:'Lower Pa · Sa · Pa · Upper Sa · Pa · Sa · Lower Pa · Sa',notes:"P_ S P S' P S P_ S"},
   {shortLabel:'Upper Pa',label:'Lower Pa · Sa · Pa · Upper Sa · Upper Pa · Upper Sa · Pa · Sa · Lower Pa · Sa',notes:"P_ S P S' P' S' P S P_ S"}
 ];
