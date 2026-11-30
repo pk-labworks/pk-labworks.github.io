@@ -14,7 +14,7 @@ const PASSING_LINE_SCORE=60;
 const WARMUP_TITLE='Sa–Pa–Sa warmup';
 const WARMUP_PATTERNS=[
   {shortLabel:'Sa–Pa–Sa',label:'Sa · Pa · Sa',notes:'S P S'},
-  {shortLabel:'Upper Sa',label:'Lower Pa · Sa · Pa · Upper Sa · Pa · Sa · Lower Pa · Sa',notes:"P_ S P S' P S P_ S"},
+  {shortLabel:'Upper Sa',label:'Sa · Sa · Pa · Upper Sa · Pa · Sa · Lower Pa · Sa',notes:"S S P S' P S P_ S"},
   {shortLabel:'Upper Pa',label:'Lower Pa · Sa · Pa · Upper Sa · Upper Pa · Upper Sa · Pa · Sa · Lower Pa · Sa',notes:"P_ S P S' P' S' P S P_ S"}
 ];
 const digit=letter=>({'₁':'1','₂':'2','₃':'3'})[letter]||letter;
