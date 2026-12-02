@@ -4,7 +4,7 @@ import {detectLivePitch} from './swara-live-core.js?v=20261121-1';
 import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261127-1';
 import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261129-5';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261127-12';
-import {countInForLine,feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
+import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
 
 const rows=text=>text.trim().split('\n').map(line=>line.trim());
@@ -161,7 +161,7 @@ export function createAlankaras({sound,getSettings,onSelection}){
     host.innerHTML=`<div class="session-heading"><p class="eyebrow">LEARNING PATH · 04</p><h1>Alankaras.</h1></div>
       <div class="sarali-panel alankara-panel"><div class="sarali-top">${selectionFields('alankara',settings)}</div>
       <p class="sarali-scale">${raga.notes.map(note=>note.variant).join(' &nbsp; ')}</p>
-      <p class="sarali-instruction">Listen and Sing plays each line first. Sing gives a four-beat count-in at the start, then beat clicks at the set tempo without swara playback.</p>
+      <p class="sarali-instruction">Listen and Sing plays each line first. Sing starts with Ready, Go, then keeps beat clicks at the set tempo through every line.</p>
       <label class="sarali-tempo-label">Tempo (BPM) <input id="alankara-tempo" type="number" min="25" max="300" step="1" value="${tempo}"></label>
       <div class="alankara-picker" role="group" aria-label="Alankara patterns">${ALANKARAS.map((item,i)=>`<button type="button" data-alankara="${i}" aria-pressed="${i===selected}"><span>${String(i+1).padStart(2,'0')}</span><strong>${item.short}</strong></button>`).join('')}</div>
       <div class="alankara-meta"><strong>${pattern.name}</strong><span>${pattern.beats} beats · ${pattern.groups.join(' + ')}</span></div>
@@ -182,9 +182,11 @@ export function createAlankaras({sound,getSettings,onSelection}){
     $('alankara-next').onclick=()=>{selected=(selected+1)%ALANKARAS.length;render();};
   }
   async function waitUntil(time,token){
+    const deadline=performance.now()+Math.max(0,time-sound.ctx.currentTime)*1000+3000;
     while(sound.ctx.currentTime<time){
       if(token!==runId)throw new DOMException('Stopped','AbortError');
-      await new Promise(resolve=>setTimeout(resolve,50));
+      if(performance.now()>deadline)throw new Error('Audio playback paused. Start the pattern again.');
+      await new Promise(resolve=>setTimeout(resolve,16));
     }
     if(token!==runId)throw new DOMException('Stopped','AbortError');
   }
@@ -252,7 +254,16 @@ export function createAlankaras({sound,getSettings,onSelection}){
       running=true;activeButton.disabled=false;activeButton.textContent='Stop pattern';
       showLineWindow(0);
       $('alankara-stage').scrollIntoView({block:'center'});
-      if(justSing){$('alankara-status').textContent=`Count in at ${tempo} BPM.`;$('alankara-current').textContent='Get ready';$('alankara-count').textContent=`Line 1 of ${lines.length} · Sing`;}
+      let recallStart=0,recallBeats=0;
+      if(justSing){
+        const countAt=sound.ctx.currentTime+.1;
+        recallStart=sound.scheduleClickTrack(countAt,beat,lines.reduce((sum,line)=>sum+line.length,0),2);
+        $('alankara-status').textContent=`Ready, go, then sing every line at ${tempo} BPM.`;
+        $('alankara-count').textContent='Two-beat start · Recall';
+        await waitUntil(countAt,token);$('alankara-current').textContent='Ready';
+        await waitUntil(countAt+beat,token);$('alankara-current').textContent='Go';
+        await waitUntil(recallStart,token);sound.startRecording();
+      }
       for(let lineIndex=0;lineIndex<lines.length;lineIndex++){
         const beats=lines[lineIndex],attempts=[],maxAttempts=justSing?1:(micActive?3:1);
         for(let attempt=1;attempt<=maxAttempts;attempt++){
@@ -262,21 +273,14 @@ export function createAlankaras({sound,getSettings,onSelection}){
             await runPhase({lineIndex,beats,phase:'listen',attempt,maxAttempts,beat,base:settings.base,lineCount:lines.length,token,startAt:refStart});
             await waitUntil(sound.ctx.currentTime+.25,token);
           }
-          const singStart=justSing
-            ?await countInForLine({sound,beat,lineBeats:beats.length,countInBeats:lineIndex===0?4:0,waitUntil,token,onBeat:remaining=>{
-              showLineWindow(lineIndex);
-              $('alankara-line-feedback').hidden=true;
-              $('alankara-current').textContent=String(remaining);
-              $('alankara-count').textContent=`Line ${lineIndex+1} of ${lines.length} · Count in · ${tempo} BPM`;
-              $('alankara-status').textContent=`Sing line ${lineIndex+1} after ${remaining} ${remaining===1?'beat':'beats'}.`;
-            }})
-            :sound.ctx.currentTime+.1;
-          if(justSing&&lineIndex===0)sound.startRecording();
+          const singStart=justSing?recallStart+recallBeats*beat:sound.ctx.currentTime+.1;
           const samples=await runPhase({lineIndex,beats,phase:'sing',attempt,maxAttempts,beat,base:settings.base,lineCount:lines.length,token,startAt:singStart});
+          if(justSing)recallBeats+=beats.length;
           host.querySelector('.line-live-readout').hidden=true;
           if(micActive){
             const result=scorePatternLine(samples,beats,beat,settings.base,raga.notes,tolerance,noteCode);
             attempts.push(result);
+            if(justSing)break;
             $('alankara-line-feedback').innerHTML=lineFeedbackMarkup(lineIndex,attempt,result,raga.notes,{singlePass:justSing,lastLine:lineIndex===lines.length-1});
             $('alankara-line-feedback').hidden=false;
             $('alankara-line-feedback').scrollIntoView({block:'nearest'});

@@ -2,8 +2,8 @@ import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsB
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
 import {createTools} from './tools.js?v=20261129-3';
 import {createPracticeSession} from './session.js?v=20261130-2';
-import {createSaraliVarasai} from './sarali.js?v=20261129-5';
-import {createAlankaras} from './alankara.js?v=20261129-5';
+import {createSaraliVarasai} from './sarali.js?v=20261202-1';
+import {createAlankaras} from './alankara.js?v=20261202-1';
 import {selectionFields,SHRUTHIS} from './selection.js?v=20261122-8';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261127-12';
 const $=id=>document.getElementById(id);
@@ -232,7 +232,9 @@ async function begin(){
       $('target-name').textContent=SWARAS[targets[0]].name;
       $('target-western').textContent='';
     }
-    setPhase('recording',`Sing ${SWARAS[responseTargets[0]].name}.`);$('note-kicker').textContent=isMemory()?'SING FROM MEMORY':'YOUR TURN TO SING';sound.startRecording();recordStart=performance.now();
+    setPhase('recording',`Sing ${SWARAS[responseTargets[0]].name}.`);$('note-kicker').textContent=isMemory()?'SING FROM MEMORY':'YOUR TURN TO SING';
+    if(isMemory())sound.scheduleClickTrack(sound.ctx.currentTime,beatSeconds(),responseTargets.length,0);
+    sound.startRecording();recordStart=performance.now();
     captureFrame();await wait(totalSeconds*1000,signal);cancelAnimationFrame(animation);animation=0;
     const recording=await sound.finishRecording();sound.releaseMic();
     const result=scorePitch(samples,responseTargets,beatSeconds(),settings.base,tolerance());finishResult(result,recording);

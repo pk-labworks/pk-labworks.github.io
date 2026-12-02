@@ -4,7 +4,7 @@ import {detectLivePitch} from './swara-live-core.js?v=20261121-1';
 import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261127-1';
 import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261129-5';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261127-12';
-import {countInForLine,feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
+import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
 
 // The source lesson uses seven scale degrees. In five-note ragas, omitted
@@ -141,9 +141,11 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
     $('sarali-just-sing').onclick=()=>running?stop('Stopped. Choose a pattern or play again.'):start({justSing:true});
   }
   async function waitUntil(time,token){
+    const deadline=performance.now()+Math.max(0,time-sound.ctx.currentTime)*1000+3000;
     while(sound.ctx.currentTime<time){
       if(token!==runId)throw new DOMException('Stopped','AbortError');
-      await new Promise(resolve=>setTimeout(resolve,50));
+      if(performance.now()>deadline)throw new Error('Audio playback paused. Start the pattern again.');
+      await new Promise(resolve=>setTimeout(resolve,16));
     }
     if(token!==runId)throw new DOMException('Stopped','AbortError');
   }
@@ -222,7 +224,16 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
       running=true;activeButton.disabled=false;activeButton.textContent='Stop pattern';
       showLineWindow(0);
       $('sarali-stage').scrollIntoView({block:'nearest'});
-      if(justSing){$('sarali-status').textContent=`Count in at ${tempo} BPM.`;$('sarali-current').textContent='Get ready';$('sarali-count').textContent=`Line 1 of ${lines.length} · Sing`;}
+      let recallStart=0,recallBeats=0;
+      if(justSing){
+        const countAt=sound.ctx.currentTime+.1;
+        recallStart=sound.scheduleClickTrack(countAt,beat,lines.reduce((sum,line)=>sum+line.length,0),2);
+        $('sarali-status').textContent=`Ready, go, then sing every line at ${tempo} BPM.`;
+        $('sarali-count').textContent='Two-beat start · Recall';
+        await waitUntil(countAt,token);$('sarali-current').textContent='Ready';
+        await waitUntil(countAt+beat,token);$('sarali-current').textContent='Go';
+        await waitUntil(recallStart,token);sound.startRecording();
+      }
       for(let stepIndex=0;stepIndex<steps.length;stepIndex++){
         const {lineIndex,beats,startBeat,size,part,parts}=steps[stepIndex];
         const fullLine=justSing||size===8,groupLabel=justSing?'':fullLine?'Full line':`${size} ${size===1?'note':'notes'} · ${part}/${parts}`;
@@ -234,21 +245,14 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
             await runPhase({lineIndex,beats,phase:'listen',attempt,maxAttempts,beat,base:settings.base,lineCount:lines.length,token,startAt:refStart,startBeat,groupLabel,progressIndex:stepIndex,progressCount:steps.length});
             await waitUntil(sound.ctx.currentTime+.25,token);
           }
-          const singStart=justSing
-            ?await countInForLine({sound,beat,lineBeats:beats.length,countInBeats:stepIndex===0?4:0,waitUntil,token,onBeat:remaining=>{
-              showLineWindow(lineIndex);
-              $('sarali-line-feedback').hidden=true;
-              $('sarali-current').textContent=String(remaining);
-              $('sarali-count').textContent=`Line ${lineIndex+1} of ${lines.length} · Count in · ${tempo} BPM`;
-              $('sarali-status').textContent=`Sing line ${lineIndex+1} after ${remaining} ${remaining===1?'beat':'beats'}.`;
-            }})
-            :sound.ctx.currentTime+.1;
-          if(justSing&&stepIndex===0)sound.startRecording();
+          const singStart=justSing?recallStart+recallBeats*beat:sound.ctx.currentTime+.1;
           const samples=await runPhase({lineIndex,beats,phase:'sing',attempt,maxAttempts,beat,base:settings.base,lineCount:lines.length,token,startAt:singStart,startBeat,groupLabel,progressIndex:stepIndex,progressCount:steps.length});
+          if(justSing)recallBeats+=beats.length;
           host.querySelector('.line-live-readout').hidden=true;
           if(micActive){
             const result=scorePatternLine(samples,beats,beat,settings.base,raga.notes,tolerance,code);
             if(fullLine)attempts.push(result);
+            if(justSing)break;
             $('sarali-line-feedback').innerHTML=lineFeedbackMarkup(lineIndex,attempt,result,raga.notes,{singlePass:justSing,lastLine:lineIndex===lines.length-1,groupLabel:fullLine?'':groupLabel});
             $('sarali-line-feedback').hidden=false;
             const retry=!justSing&&shouldRetryPatternLine(result.score,attempt);
