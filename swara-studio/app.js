@@ -317,7 +317,7 @@ function finishResult(result,recording=null){
 function nextExercise(){
   cancelExercise();exercise++;attempt=1;
   samples=[];renderExercise();
-  if(mode==='sing')begin();
+  if(mode==='sing'||isIdentification())begin();
 }
 function updateDaily(){const today=new Date().toDateString();const n=history.filter(h=>new Date(h.time).toDateString()===today).length;$('today-count').innerHTML=`${n} <span>/ 8</span>`;$('goal-ring').style.strokeDashoffset=String(125.67*(1-Math.min(n/8,1)));}
 function updateDroneButton(){$('drone-toggle').setAttribute('aria-pressed',String(drone));$('drone-toggle').setAttribute('aria-label',`Shruthi drone: ${drone?'on':'off'}; lower Pa, Sa, Sa at 30 BPM`);$('drone-status').textContent=drone?'On':'Off';}
