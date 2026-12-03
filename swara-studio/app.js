@@ -1,11 +1,11 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261129-5';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
 import {createTools} from './tools.js?v=20261129-3';
-import {createPracticeSession} from './session.js?v=20261130-2';
-import {createSaraliVarasai} from './sarali.js?v=20261202-1';
-import {createAlankaras} from './alankara.js?v=20261202-1';
+import {createPracticeSession} from './session.js?v=20261203-1';
+import {createSaraliVarasai} from './sarali.js?v=20261203-1';
+import {createAlankaras} from './alankara.js?v=20261203-1';
 import {selectionFields,SHRUTHIS} from './selection.js?v=20261122-8';
-import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261127-12';
+import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261203-1';
 const $=id=>document.getElementById(id);
 const sound=new SoundEngine();
 const defaultRanges=()=>Object.fromEntries([1,2,3].map(step=>[step,{lower:false,upper:false}]));

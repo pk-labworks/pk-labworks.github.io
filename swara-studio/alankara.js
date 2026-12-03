@@ -2,8 +2,8 @@ import {RAGAS,midiHz} from './music.js?v=20261125-5';
 import {selectionFields} from './selection.js?v=20261122-8';
 import {detectLivePitch} from './swara-live-core.js?v=20261121-1';
 import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261127-1';
-import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261129-5';
-import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261127-12';
+import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261203-1';
+import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261203-1';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
 
@@ -300,9 +300,9 @@ export function createAlankaras({sound,getSettings,onSelection}){
       stop('Pattern complete. Continue with the next alankara or replay this one.');
       $('alankara-progress-fill').style.width='100%';showLineWindow(lines.length-1);$('alankara-next').hidden=false;
       const needsPractice=justSing&&results.some(line=>line.attempts[0]?.score<60);
-      $('alankara-results').innerHTML=patternSummaryMarkup(results,raga.notes,tolerance,{singlePass:justSing,playbackMarkup:justSing?playbackButtons('Play what you sang',!!recording):''})+(needsPractice?'<button id="alankara-guided-retry" class="primary-button" type="button">Listen and Sing</button>':'');
+      $('alankara-results').innerHTML=patternSummaryMarkup(results,raga.notes,tolerance,{singlePass:justSing,linePlaybackMarkup:justSing?index=>playbackButtons('Play what you sang',!!recording,{line:index,requestedLabel:'Play what is asked'}):null})+(needsPractice?'<button id="alankara-guided-retry" class="primary-button" type="button">Listen and Sing</button>':'');
       $('alankara-results').hidden=false;
-      if(justSing)feedbackStop=attachFeedbackPlayback($('alankara-results'),{sound,playRequested:()=>{const start=sound.ctx.currentTime+.05;let elapsed=0;for(const line of lines){scheduleLine(line,notesByCode,settings.base,beat,start+elapsed);elapsed+=line.length*beat;}return elapsed+.05;},recording});
+      if(justSing)feedbackStop=attachFeedbackPlayback($('alankara-results'),{sound,playRequestedLine:index=>{const start=sound.ctx.currentTime+.05;scheduleLine(lines[index],notesByCode,settings.base,beat,start);return lines[index].length*beat+.05;},recording,lineSegments:linePlaybackSegments(lines.map(line=>line.length),beat),onError:()=>{$('alankara-status').textContent='Playback could not start. Try again.';}});
       if(needsPractice)$('alankara-guided-retry').onclick=()=>start();
       $('alankara-results').scrollIntoView({block:'nearest'});
     }catch(error){if(token!==runId||error.name==='AbortError')return;stop(error.message||'The pattern could not start.');}
