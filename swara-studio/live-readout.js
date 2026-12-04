@@ -1,5 +1,5 @@
 import {livePitchReading} from './swara-live-core.js?v=20261121-1';
-import {midiHz} from './music.js?v=20261125-5';
+import {midiHz} from './music.js?v=20261204-1';
 import {pitchCircleMarkup,resetPitchCircle,updatePitchCircle} from './pitch-circle.js?v=20261125-1';
 
 const part=(host,prefix,name)=>host.querySelector(`#${prefix}-live-${name}`);

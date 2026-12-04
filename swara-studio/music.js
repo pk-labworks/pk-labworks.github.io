@@ -1,23 +1,74 @@
 const NOTE_TYPES={
-  S:{name:'Sa',variant:'S',offset:0},R1:{name:'Ri',variant:'R₁',offset:1},R2:{name:'Ri',variant:'R₂',offset:2},
-  G2:{name:'Ga',variant:'G₂',offset:3},G3:{name:'Ga',variant:'G₃',offset:4},
+  S:{name:'Sa',variant:'S',offset:0},R1:{name:'Ri',variant:'R₁',offset:1},R2:{name:'Ri',variant:'R₂',offset:2},R3:{name:'Ri',variant:'R₃',offset:3},
+  G1:{name:'Ga',variant:'G₁',offset:2},G2:{name:'Ga',variant:'G₂',offset:3},G3:{name:'Ga',variant:'G₃',offset:4},
   M1:{name:'Ma',variant:'M₁',offset:5},M2:{name:'Ma',variant:'M₂',offset:6},P:{name:'Pa',variant:'P',offset:7},
-  D1:{name:'Da',variant:'D₁',offset:8},D2:{name:'Da',variant:'D₂',offset:9},
-  N2:{name:'Ni',variant:'N₂',offset:10},N3:{name:'Ni',variant:'N₃',offset:11},
+  D1:{name:'Da',variant:'D₁',offset:8},D2:{name:'Da',variant:'D₂',offset:9},D3:{name:'Da',variant:'D₃',offset:10},
+  N1:{name:'Ni',variant:'N₁',offset:9},N2:{name:'Ni',variant:'N₂',offset:10},N3:{name:'Ni',variant:'N₃',offset:11},
   upperSa:{name:'Upper Sa',variant:'Ṡ',offset:12}
 };
-const makeRaga=(id,name,type,description,keys,source)=>({
-  id,name,type,description,source,
-  notes:[...keys.map(key=>NOTE_TYPES[key]),NOTE_TYPES.upperSa]
+const MELAKARTA_SOURCE='https://karnatik.com/melakarta.pdf';
+const JANYA_SOURCE='https://www.aarabhi-music-school.org/app/download/6878386404/IndianMelodies.pdf';
+const MELAKARTA_NAMES=`Kanakangi|Ratnangi|Ganamurti|Vanaspati|Manavati|Tanarupi|Senavati|Hanumatodi|Dhenuka|Natakapriya|Kokilapriya|Rupavati|Gayakapriya|Vakulabharanam|Mayamalavagowla|Chakravakam|Suryakantam|Hatakambari|Jhankaradhwani|Natabhairavi|Keeravani|Kharaharapriya|Gourimanohari|Varunapriya|Mararanjani|Charukesi|Sarasangi|Harikambhoji|Sankarabharanam|Naganandini|Yagapriya|Ragavardhani|Gangeyabhushani|Vagadheeswari|Shulini|Chalanata|Salagam|Jalarnavam|Jhalavarali|Navaneetam|Pavani|Raghupriya|Gavambodhi|Bhavapriya|Shubhapantuvarali|Shadvidhamargini|Suvarnangi|Divyamani|Dhavalambari|Namanarayani|Kamavardhini|Ramapriya|Gamanashrama|Vishwambhari|Shamalangi|Shanmukhapriya|Simhendramadhyamam|Hemavati|Dharmavati|Neetimati|Kantamani|Rishabhapriya|Latangi|Vachaspati|Kalyani|Chitrambari|Sucharitra|Jyotiswarupini|Dhatuvardhani|Nasikabhushani|Kosalam|Rasikapriya`.split('|');
+const RG_PAIRS=[['R1','G1'],['R1','G2'],['R1','G3'],['R2','G2'],['R2','G3'],['R3','G3']];
+const DN_PAIRS=[['D1','N1'],['D1','N2'],['D1','N3'],['D2','N2'],['D2','N3'],['D3','N3']];
+const FEATURED={
+  mayamalavagowla:'Ri₁ and Da₁ each sit one pitch position above Sa and Pa.',
+  kalyani:'Its Ma₂ sits one pitch position above the Ma₁ used in Sankarabharanam.',
+  sankarabharanam:'Listen for Ma₁ and Ni₃; changing Ma₁ to Ma₂ gives Kalyani’s scale.',
+  harikambhoji:'Ni₂ sits one pitch position below Sankarabharanam’s Ni₃.',
+  kharaharapriya:'Ga₂ and Ni₂ distinguish this scale from the Ga₃ and Ni₃ of Sankarabharanam.'
+};
+const idFor=name=>name.toLowerCase().replace(/[^a-z0-9]/g,'');
+function makeRaga(id,name,type,description,ascentKeys,descentKeys=ascentKeys,source=JANYA_SOURCE,number=null){
+  const ascent=[...ascentKeys.map(key=>NOTE_TYPES[key]),NOTE_TYPES.upperSa];
+  const descent=[NOTE_TYPES.upperSa,...descentKeys.map(key=>NOTE_TYPES[key]).reverse()];
+  const keys=[...new Set([...ascentKeys,...descentKeys])].sort((a,b)=>NOTE_TYPES[a].offset-NOTE_TYPES[b].offset);
+  return {id,name,type,description,source,number,ascent,descent,notes:[...keys.map(key=>NOTE_TYPES[key]),NOTE_TYPES.upperSa]};
+}
+const melakartas=MELAKARTA_NAMES.map((name,index)=>{
+  const number=index+1,position=index%36,id=idFor(name);
+  const keys=['S',...RG_PAIRS[Math.floor(position/6)],index<36?'M1':'M2','P',...DN_PAIRS[position%6]];
+  return makeRaga(id,name,'Melakarta',FEATURED[id]||`Melakarta ${number} · seven-note parent scale.`,keys,keys,MELAKARTA_SOURCE,number);
 });
-export const RAGA_LIST=[
-  makeRaga('mayamalavagowla','Mayamalavagowla','15th melakarta','Ri₁ and Da₁ each sit one pitch position above Sa and Pa.',['S','R1','G3','M1','P','D1','N3'],'https://www.karnatik.com/c0775.shtml'),
-  makeRaga('kalyani','Kalyani','65th melakarta','Its Ma₂ sits one pitch position above the Ma₁ used in Sankarabharanam.',['S','R2','G3','M2','P','D2','N3'],'https://www.karnatik.com/c90049.shtml'),
-  makeRaga('sankarabharanam','Sankarabharanam','29th melakarta','Listen for Ma₁ and Ni₃; changing Ma₁ to Ma₂ gives Kalyani’s scale.',['S','R2','G3','M1','P','D2','N3'],'https://www.karnatik.com/c9091.shtml'),
-  makeRaga('harikambhoji','Harikambhoji','28th melakarta','Ni₂ sits one pitch position below Sankarabharanam’s Ni₃.',['S','R2','G3','M1','P','D2','N2'],'https://www.karnatik.com/c27516.shtml'),
-  makeRaga('kharaharapriya','Kharaharapriya','22nd melakarta','Ga₂ and Ni₂ distinguish this scale from the Ga₃ and Ni₃ of Sankarabharanam.',['S','R2','G2','M1','P','D2','N2'],'https://www.karnatik.com/c1834.shtml'),
-  makeRaga('mohanam','Mohanam','Five-note janya raga','Its ascent and descent use Sa, Ri₂, Ga₃, Pa, and Da₂; Ma and Ni are omitted.',['S','R2','G3','P','D2'],'https://www.karnatik.com/c0408.shtml')
+const janya=(name,ascent,descent=ascent)=>{
+  const id=idFor(name),count=ascent.length;
+  const description=id==='mohanam'?'Its ascent and descent use Sa, Ri₂, Ga₃, Pa, and Da₂; Ma and Ni are omitted.':
+    ascent.join(' ')===descent.join(' ')?`${count}-note janya raga.`:'The ascending and descending scales use different swaras.';
+  return makeRaga(id,name,'Janya',description,ascent,descent);
+};
+const janyas=[
+  janya('Abhogi',['S','R2','G2','M1','D2']),
+  janya('Shivaranjani',['S','R2','G2','P','D2']),
+  janya('Mohanam',['S','R2','G3','P','D2']),
+  janya('Suddha Saveri',['S','R2','M1','P','D2']),
+  janya('Madhyamavati',['S','R2','M1','P','N2']),
+  janya('Suddha Dhanyasi',['S','G2','M1','P','N2']),
+  janya('Hindolam',['S','G2','M1','D1','N2']),
+  janya('Sunadavinodini',['S','G3','M2','D2','N3']),
+  janya('Amritavarshini',['S','G3','M2','P','N3']),
+  janya('Gambhiranata',['S','G3','M1','P','N3']),
+  janya('Hamsadhwani',['S','R2','G3','P','N3']),
+  janya('Hamsanadam',['S','R2','M2','P','N3']),
+  janya('Revagupti',['S','R1','G3','P','D1']),
+  janya('Bhupalam',['S','R1','G2','P','D1']),
+  janya('Revati',['S','R1','M1','P','N2']),
+  janya('Valaji',['S','G3','P','D2','N2']),
+  janya('Bilahari',['S','R2','G3','P','D2'],['S','R2','G3','M1','P','D2','N3']),
+  janya('Malahari',['S','R1','M1','P','D1'],['S','R1','G3','M1','P','D1']),
+  janya('Saveri',['S','R1','M1','P','D1'],['S','R1','G3','M1','P','D1','N3']),
+  janya('Kalyana Vasantam',['S','G2','M1','D1','N3'],['S','R2','G2','M1','P','D1','N3']),
+  janya('Karnataka Devagandhari',['S','G2','M1','P','N2'],['S','R2','G2','M1','P','D2','N2']),
+  janya('Dhanyasi',['S','G2','M1','P','N2'],['S','R1','G2','M1','P','D1','N2']),
+  janya('Hamsanandi',['S','R1','G3','M2','D2','N3']),
+  janya('Bauli',['S','R1','G3','P','D1'],['S','R1','G3','P','D1','N3']),
+  janya('Malayamarutam',['S','R1','G3','P','D2','N2']),
+  janya('Bhairavi',['S','R2','G2','M1','P','D2','N2'],['S','R2','G2','M1','P','D1','N2']),
+  makeRaga('sriranjani','Sriranjani','Janya','Six-note janya raga.',['S','R2','G2','M1','D2','N2'],undefined,'https://www.carnaticsynth.com/ragas/sriranjani'),
+  makeRaga('niroshta','Niroshta','Janya','Five-note janya raga.',['S','R2','G3','D2','N3'],undefined,'https://dqovxhm.karnatik.com/ragasn.shtml')
 ];
+const featuredIds=['mayamalavagowla','kalyani','sankarabharanam','harikambhoji','kharaharapriya','mohanam'];
+const catalog=[...melakartas,...janyas];
+export const RAGA_LIST=[...featuredIds.map(id=>catalog.find(raga=>raga.id===id)),...catalog.filter(raga=>!featuredIds.includes(raga.id))];
 export const RAGAS=Object.fromEntries(RAGA_LIST.map(raga=>[raga.id,raga]));
 export const DEFAULT_RAGA='mayamalavagowla';
 export function practiceSwaras(raga){

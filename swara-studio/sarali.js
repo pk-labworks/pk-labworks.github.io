@@ -1,8 +1,8 @@
-import {RAGAS,midiHz} from './music.js?v=20261125-5';
-import {selectionFields} from './selection.js?v=20261122-8';
+import {RAGAS,midiHz} from './music.js?v=20261204-1';
+import {selectionFields} from './selection.js?v=20261204-1';
 import {detectLivePitch} from './swara-live-core.js?v=20261121-1';
 import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261127-1';
-import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261203-1';
+import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261204-1';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261203-1';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
@@ -44,7 +44,12 @@ function adaptFiveNoteLine(line,raga){
     if(note)beats.push({code:code(note),label:note.offset===12?'Ṡ':note.variant,hold:false});
   }
   const total=bars.reduce((sum,bar)=>sum+bar.length,0);
-  if(!beats.some(beat=>!beat.hold))throw new Error('A Sarali Varasai line has no notes in this raga.');
+  if(!beats.some(beat=>!beat.hold)){
+    const offsets={s:0,r:2,g:4,m:5,p:7,d:9,n:11,S:12};
+    const target=offsets[sourceNote]??0;
+    const nearest=[...raga.notes].sort((a,b)=>Math.abs(a.offset-target)-Math.abs(b.offset-target))[0];
+    beats.push({code:code(nearest),label:nearest.offset===12?'Ṡ':nearest.variant,hold:false});
+  }
   while(beats.length<total)beats.push(hold());
   let offset=0;
   return bars.map(bar=>{const section=beats.slice(offset,offset+bar.length);offset+=bar.length;return section;});
@@ -72,7 +77,8 @@ export function adaptNotationLine(line,raga){
 export function saraliPattern(ragaId,index){
   const raga=RAGAS[ragaId];
   if(!raga||!Number.isInteger(index)||index<0||index>=PATTERNS.length)throw new Error('Choose a Sarali Varasai pattern.');
-  const lines=PATTERNS[index].map(line=>adaptNotationLine(line,raga));
+  const midpoint=PATTERNS[index].length/2;
+  const lines=PATTERNS[index].map((line,lineIndex)=>adaptNotationLine(line,{notes:lineIndex<midpoint?raga.ascent:[...raga.descent].reverse()}));
   return {lines,notes:lines.map(bars=>bars.flat().map(beat=>beat.code).join(' ')).join('\n')};
 }
 

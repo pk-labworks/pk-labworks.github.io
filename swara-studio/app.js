@@ -1,10 +1,10 @@
-import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261129-5';
+import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261204-1';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
-import {createTools} from './tools.js?v=20261129-3';
-import {createPracticeSession} from './session.js?v=20261203-1';
-import {createSaraliVarasai} from './sarali.js?v=20261203-1';
-import {createAlankaras} from './alankara.js?v=20261203-1';
-import {selectionFields,SHRUTHIS} from './selection.js?v=20261122-8';
+import {createTools} from './tools.js?v=20261204-1';
+import {createPracticeSession} from './session.js?v=20261204-1';
+import {createSaraliVarasai} from './sarali.js?v=20261204-1';
+import {createAlankaras} from './alankara.js?v=20261204-1';
+import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261204-1';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261203-1';
 const $=id=>document.getElementById(id);
 const sound=new SoundEngine();
@@ -66,6 +66,7 @@ function setPhase(next,label,time=''){
 function updateConfig(){
   $('practice-selection').innerHTML=selectionFields('practice',settings);
   $('shruthi-select').innerHTML=SHRUTHIS.map(midi=>`<option value="${midi}">${noteName(midi)}</option>`).join('');
+  $('raga-select').innerHTML=ragaOptions(settings.raga);
   $('level-tag').textContent=settings.level[0].toUpperCase()+settings.level.slice(1);
   for(const[id,value]of Object.entries({'shruthi-select':settings.base,'raga-select':settings.raga,'level-select':settings.level,'practice-tempo':settings.tempo}))$(id).value=String(value);
   updateDaily();
@@ -358,11 +359,16 @@ function renderProgress(){
 function renderLibrary(){
   const cards=RAGA_LIST.map(raga=>{
     const selected=raga.id===settings.raga;
-    const ascent=raga.notes.map(note=>note.variant).join(' ');
-    const descent=[...raga.notes].reverse().map(note=>note.variant).join(' ');
-    return `<article class="raga-card${selected?' selected':''}"><div class="raga-card-heading"><span class="label">${raga.type}</span>${selected?'<span class="raga-current">Selected</span>':''}</div><h2>${raga.name}</h2><p>${raga.description}</p><div class="raga-scale"><span>Ārohaṇa</span><strong>${ascent}</strong><span>Avarohaṇa</span><strong>${descent}</strong></div><div class="raga-actions"><button class="secondary-button" data-practice-raga="${raga.id}" aria-label="Practice ${raga.name}">${selected?'Continue practice':'Practice this raga'}</button><a href="${raga.source}" target="_blank" rel="noopener noreferrer">Scale source ↗</a></div></article>`;
+    const ascent=raga.ascent.map(note=>note.variant).join(' ');
+    const descent=raga.descent.map(note=>note.variant).join(' ');
+    return `<article class="raga-card${selected?' selected':''}" data-raga-name="${raga.name.toLowerCase()}"><div class="raga-card-heading"><span class="label">${raga.number?`${String(raga.number).padStart(2,'0')} · `:''}${raga.type}</span>${selected?'<span class="raga-current">Selected</span>':''}</div><h2>${raga.name}</h2><p>${raga.description}</p><div class="raga-scale"><span>Ārohaṇa</span><strong>${ascent}</strong><span>Avarohaṇa</span><strong>${descent}</strong></div><div class="raga-actions"><button class="secondary-button" data-practice-raga="${raga.id}" aria-label="Practice ${raga.name}">${selected?'Continue practice':'Practice this raga'}</button><a href="${raga.source}" target="_blank" rel="noopener noreferrer">Scale source ↗</a></div></article>`;
   }).join('');
-  $('library-view').innerHTML=`<p class="eyebrow">THE SWARA LIBRARY</p><h1 class="progress-intro">Choose a raga.</h1><p class="page-description">Explore the note sets, then practice listening, naming, or singing in the selected raga.</p><p class="library-note">Seven swara names share twelve pitch positions in an octave. A raga chooses specific variants; Mohanam uses five swaras.</p><div class="raga-grid">${cards}</div><h2 class="section-title">Notes in ${RAGAS[settings.raga].name}</h2><table class="data-table"><thead><tr><th>SWARA</th><th>VARIANT</th><th>WESTERN NOTE</th><th>FREQUENCY</th><th>LISTEN</th></tr></thead><tbody>${RAGA_NOTES.map((s,i)=>`<tr><td>${s.name}</td><td>${s.variant}</td><td>${noteName(settings.base+s.offset)}</td><td>${swaraHz(settings.base,i).toFixed(2)} Hz</td><td><button class="secondary-button" data-library-note="${i}" aria-label="Listen to ${s.name}">▷</button></td></tr>`).join('')}</tbody></table><p class="field-note">Pitches are relative to your selected Sa (${noteName(settings.base)}) and use equal temperament. These exercises use plain notes; characteristic phrases, gamakas, and intonation need guided listening beyond this pitch chart.</p>`;
+  $('library-view').innerHTML=`<p class="eyebrow">THE SWARA LIBRARY</p><h1 class="progress-intro">Choose a raga.</h1><p class="page-description">Explore the note sets, then practice listening, naming, or singing in the selected raga.</p><p class="library-note">Seven swara names share twelve pitch positions in an octave. A raga chooses specific variants; some use different notes while ascending and descending.</p><div class="raga-search"><label for="raga-search">Find a raga</label><input id="raga-search" type="search" placeholder="Search 100 ragas" autocomplete="off"><span id="raga-count">100 ragas</span></div><div class="raga-grid">${cards}</div><h2 class="section-title">Notes in ${RAGAS[settings.raga].name}</h2><table class="data-table"><thead><tr><th>SWARA</th><th>VARIANT</th><th>WESTERN NOTE</th><th>FREQUENCY</th><th>LISTEN</th></tr></thead><tbody>${RAGA_NOTES.map((s,i)=>`<tr><td>${s.name}</td><td>${s.variant}</td><td>${noteName(settings.base+s.offset)}</td><td>${swaraHz(settings.base,i).toFixed(2)} Hz</td><td><button class="secondary-button" data-library-note="${i}" aria-label="Listen to ${s.name}">▷</button></td></tr>`).join('')}</tbody></table><p class="field-note">Pitches are relative to your selected Sa (${noteName(settings.base)}) and use equal temperament. These exercises use plain notes; characteristic phrases, gamakas, and intonation need guided listening beyond this pitch chart.</p>`;
+  $('raga-search').oninput=event=>{
+    const query=event.target.value.trim().toLowerCase();let count=0;
+    $('library-view').querySelectorAll('.raga-card').forEach(card=>{card.hidden=!card.dataset.ragaName.includes(query);if(!card.hidden)count++;});
+    $('raga-count').textContent=`${count} ${count===1?'raga':'ragas'}`;
+  };
   $('library-view').querySelectorAll('[data-practice-raga]').forEach(button=>button.onclick=()=>{selectRaga(button.dataset.practiceRaga);showView('practice');});
   $('library-view').querySelectorAll('[data-library-note]').forEach(b=>b.onclick=async()=>{await sound.unlock();sound.stopNotes();const note=SWARAS[Number(b.dataset.libraryNote)];sound.reference(settings.base+note.offset,referenceDuration(),note.variant);});
 }

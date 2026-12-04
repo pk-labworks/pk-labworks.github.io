@@ -1,6 +1,6 @@
-import {RAGAS,PITCH_POSITION_LABELS,midiHz,noteName,median} from './music.js?v=20261122-8';
+import {RAGAS,PITCH_POSITION_LABELS,midiHz,noteName,median} from './music.js?v=20261204-1';
 import {LIVE_SWARAS,LIVE_WINDOW_MS,LIVE_GRAPH_FRAME_MS,detectLivePitch,livePitchReading,drawLiveTrace} from './swara-live-core.js?v=20261121-1';
-import {selectionFields,SHRUTHIS} from './selection.js?v=20261122-8';
+import {selectionFields,SHRUTHIS} from './selection.js?v=20261204-1';
 import {pitchCircleMarkup,resetPitchCircle,updatePitchCircle} from './pitch-circle.js?v=20261125-1';
 
 const FIND_SECONDS=5;

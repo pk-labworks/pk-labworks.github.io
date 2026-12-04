@@ -1,8 +1,8 @@
-import {RAGAS,midiHz} from './music.js?v=20261125-5';
-import {selectionFields} from './selection.js?v=20261122-8';
+import {RAGAS,midiHz} from './music.js?v=20261204-1';
+import {selectionFields} from './selection.js?v=20261204-1';
 import {detectLivePitch} from './swara-live-core.js?v=20261121-1';
 import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261127-1';
-import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261203-1';
+import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261204-1';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261203-1';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
@@ -116,10 +116,11 @@ function adaptAlankaraLine(line,raga,shift){
 export function alankaraPattern(ragaId,index){
   const raga=RAGAS[ragaId],pattern=ALANKARAS[index];
   if(!raga||!pattern)throw new Error('Choose an Alankara pattern.');
-  const sourceHalf=pattern.lines.length/2,octaveDegrees=raga.notes.length-1;
-  const lineCount=Math.max(1,sourceHalf-(7-octaveDegrees));
-  const ascending=pattern.lines.slice(0,lineCount).map(line=>adaptAlankaraLine(line,raga,0));
-  const descending=pattern.lines.slice(sourceHalf,sourceHalf+lineCount).map(line=>adaptAlankaraLine(line,raga,octaveDegrees-7));
+  const sourceHalf=pattern.lines.length/2;
+  const ascendingDegrees=raga.ascent.length-1,descendingDegrees=raga.descent.length-1;
+  const lineCount=Math.max(1,sourceHalf-(7-Math.min(ascendingDegrees,descendingDegrees)));
+  const ascending=pattern.lines.slice(0,lineCount).map(line=>adaptAlankaraLine(line,{notes:raga.ascent},0));
+  const descending=pattern.lines.slice(sourceHalf,sourceHalf+lineCount).map(line=>adaptAlankaraLine(line,{notes:[...raga.descent].reverse()},descendingDegrees-7));
   const lines=[...ascending,...descending];
   for(const bars of lines){
     if(bars.length!==pattern.groups.length||bars.some((bar,i)=>bar.length!==pattern.groups[i]))throw new Error(`Alankara ${index+1} has an incorrect beat grouping.`);

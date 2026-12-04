@@ -58,6 +58,10 @@
 .chart-empty{display:none}
 @media(min-width:851px) and (max-height:900px){.practice-layout .chart-wrap{height:165px}}
 .raga-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0 30px}
+.raga-search{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+.raga-search label{font-size:11px;font-weight:600}
+.raga-search input{height:38px;min-width:230px;max-width:360px;flex:1;border:1px solid var(--line);border-radius:5px;background:var(--panel);padding:0 12px;color:var(--ink)}
+.raga-search span{font-size:10px;color:var(--muted)}
 .raga-card{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:18px;min-width:0}
 .raga-card.selected{border-color:#9eae91;background:#f4f7ef}
 .raga-card-heading,.raga-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
