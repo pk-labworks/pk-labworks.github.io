@@ -1,4 +1,5 @@
-import {scorePhraseLine} from './session.js?v=20261204-1';
+import {scorePhraseLine} from './session.js?v=20261206-1';
+import {bestLineAttempts,summarizeLineScores,lineScoreSummaryMarkup} from './score-summary.js?v=20261206-1';
 
 const noteLabel=note=>note.offset===12?'Upper Sa':note.variant;
 
@@ -30,15 +31,14 @@ export function patternSummaryMarkup(results,notes,tolerance,{singlePass=false,l
   if(!results.length||results.some(line=>!line.attempts.length)){
     return '<h2>Practice complete</h2><p>Allow microphone access to see a score and note guidance next time.</p>';
   }
-  const best=results.map(line=>line.attempts.reduce((winner,attempt)=>attempt.score>winner.score?attempt:winner));
-  const average=Math.round(best.reduce((sum,line)=>sum+line.score,0)/best.length);
-  const score=best.some(line=>line.score<60)?Math.min(average,59):average;
+  const best=bestLineAttempts(results);
+  const scores=best.map(line=>line.score),score=summarizeLineScores(scores).score;
   const weakLines=best.map((line,index)=>line.score<60?index+1:null).filter(Boolean);
   const weakNotes=[...new Set(best.flatMap(line=>line.details.filter(item=>item.score<60).map(item=>noteLabel(notes[item.index]))))];
   const guidance=weakLines.length
     ?`Practice ${weakLines.length===1?'line':'lines'} ${weakLines.join(', ')} again${weakNotes.length?`, especially ${weakNotes.join(', ')}`:''}.`
     :'All lines reached 60%. Keep practicing at a comfortable tempo.';
-  return `<h2>Pattern score: ${score}%</h2><p>${singlePass?'One attempt':'Best attempt'} on each line · pitch within ±${tolerance} cents.</p><div class="session-result-lines">${best.map((line,index)=>{
+  return `<h2>Pattern score: ${score}%</h2><p>${singlePass?'One attempt':'Best attempt'} on each line · pitch within ±${tolerance} cents.</p>${lineScoreSummaryMarkup(scores)}<div class="session-result-lines">${best.map((line,index)=>{
     const weak=line.details.map((item,position)=>({item,position})).filter(({item})=>item.score<60);
     return `<div class="session-result-line"><div class="session-result-heading"><strong>Line ${index+1}: ${line.score}%</strong><span>${results[index].attempts.length} ${results[index].attempts.length===1?'attempt':'attempts'}${weak.length?` · ${weak.length} ${weak.length===1?'note needs':'notes need'} practice`:' · Well done'}</span></div>${weak.length?`<ul class="session-note-reasons">${weak.map(({item,position})=>`<li><span>Beat ${position+1} · ${noteLabel(notes[item.index])} · ${item.score}%</span><span>${item.reason}</span></li>`).join('')}</ul>`:''}${linePlaybackMarkup?.(index)||''}</div>`;
   }).join('')}</div><p class="session-guidance">${guidance}</p>`;

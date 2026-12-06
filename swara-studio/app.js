@@ -1,18 +1,19 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261204-1';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
 import {createTools} from './tools.js?v=20261204-1';
-import {createPracticeSession} from './session.js?v=20261204-1';
-import {createSaraliVarasai} from './sarali.js?v=20261204-1';
-import {createAlankaras} from './alankara.js?v=20261204-1';
+import {createPracticeSession} from './session.js?v=20261206-1';
+import {createSaraliVarasai} from './sarali.js?v=20261206-1';
+import {createAlankaras} from './alankara.js?v=20261206-1';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261204-1';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261203-1';
+import {SCORE_WINDOW_MS,readScoreJournal,journalEntryFromLineScores,progressJournalMarkup} from './score-journal.js?v=20261206-1';
 const $=id=>document.getElementById(id);
 const sound=new SoundEngine();
 const defaultRanges=()=>Object.fromEntries([1,2,3].map(step=>[step,{lower:false,upper:false}]));
 const readRanges=value=>Object.fromEntries([1,2,3].map(step=>[step,{lower:value?.[step]?.lower===true,upper:value?.[step]?.upper===true}]));
 const defaults={base:56,raga:DEFAULT_RAGA,level:'beginner',duration:'3',tempo:25,ranges:defaultRanges(),sequential:false};
 let settings={...defaults,ranges:defaultRanges()},history=[];
-try{const stored=JSON.parse(localStorage.getItem('swara-studio-v1')||'{}');const s=stored.settings||{};settings={base:SHRUTHIS.includes(s.base)?s.base:56,raga:RAGAS[s.raga]?.notes?s.raga:DEFAULT_RAGA,level:['beginner','intermediate','advanced'].includes(s.level)?s.level:'beginner',duration:['3','5','10'].includes(s.duration)?s.duration:defaults.duration,tempo:Number.isInteger(s.tempo)&&s.tempo>=25&&s.tempo<=300?s.tempo:defaults.tempo,ranges:readRanges(s.ranges),sequential:s.sequential===true};history=Array.isArray(stored.history)?stored.history.filter(h=>Number.isFinite(h.accuracy)&&h.accuracy>=0&&h.accuracy<=100&&Number.isFinite(h.time)&&Number.isInteger(h.step)&&h.step>=1&&h.step<=4&&Array.isArray(h.notes)&&h.notes.every(n=>Number.isInteger(n.index)&&n.index>=0&&n.index<20)).slice(-500):[];}catch{}
+try{const stored=JSON.parse(localStorage.getItem('swara-studio-v1')||'{}');const s=stored.settings||{};settings={base:SHRUTHIS.includes(s.base)?s.base:56,raga:RAGAS[s.raga]?.notes?s.raga:DEFAULT_RAGA,level:['beginner','intermediate','advanced'].includes(s.level)?s.level:'beginner',duration:['3','5','10'].includes(s.duration)?s.duration:defaults.duration,tempo:Number.isInteger(s.tempo)&&s.tempo>=25&&s.tempo<=300?s.tempo:defaults.tempo,ranges:readRanges(s.ranges),sequential:s.sequential===true};history=Array.isArray(stored.history)?stored.history.filter(h=>Number.isFinite(h.accuracy)&&h.accuracy>=0&&h.accuracy<=100&&Number.isFinite(h.time)&&h.time>=Date.now()-SCORE_WINDOW_MS&&h.time<=Date.now()+60*60*1000&&SHRUTHIS.includes(h.base)&&Number.isInteger(h.step)&&h.step>=1&&h.step<=4&&Array.isArray(h.notes)&&h.notes.every(n=>n&&Number.isInteger(n.index)&&n.index>=0&&n.index<20)):[];}catch{}
 let RAGA_NOTES=RAGAS[settings.raga].notes,SWARAS=practiceSwaras(RAGAS[settings.raga]);
 const swaraHz=(base,index)=>swaraHzFor(base,index,SWARAS);
 const scorePitch=(samples,targets,secondsPerNote,base,tolerance)=>scorePitchFor(samples,targets,secondsPerNote,base,tolerance,SWARAS,60);
@@ -34,7 +35,7 @@ const singButtonLabel=()=>{
   const phrase=names.length<3?names.join(' and '):`${names.slice(0,-1).join(', ')} and ${names.at(-1)}`;
   return `I will play Sa you sing ${phrase}`;
 };
-function save(){try{localStorage.setItem('swara-studio-v1',JSON.stringify({settings,history:history.slice(-500)}));}catch{toast('Device storage is unavailable. This session will remain open, but progress may not be saved.');}}
+function save(){history=history.filter(entry=>entry.time>=Date.now()-SCORE_WINDOW_MS);try{localStorage.setItem('swara-studio-v1',JSON.stringify({settings,history}));}catch{toast('Device storage is unavailable. This session will remain open, but progress may not be saved.');}}
 let toastTimer;
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,5500);}
 function beatSeconds(){return 60/settings.tempo;}
@@ -289,7 +290,7 @@ function submitAnswer(){
 }
 function finishResult(result,recording=null){
   setPhase('result',result.pass?'A good note to build on.':isMemory()?'Try the swara again from memory.':'Listen again. There’s room to grow.');$('note-kicker').textContent=isMemory()?'FROM MEMORY':'YOUR REFERENCE';$('sequence').querySelectorAll('span').forEach(el=>el.classList.remove('current'));
-  const entry={time:Date.now(),step,mode,raga:settings.raga,base:settings.base,level:settings.level,accuracy:result.accuracy,pass:result.pass,notes:result.details,voiced:result.voiced};history.push(entry);save();updateDaily();
+  const entry={time:Date.now(),step,mode,raga:settings.raga,base:settings.base,level:settings.level,tempo:settings.tempo,accuracy:result.accuracy,pass:result.pass,notes:result.details,voiced:result.voiced};history.push(entry);save();updateDaily();
   let heading=result.pass?'That’s the sound. Keep it with you.':!result.voiced?'Let’s find your voice.':isMemory()?'A small adjustment. Try again.':'A small adjustment. Another listen.';
   let body='';
   if(result.identification){
@@ -343,10 +344,15 @@ function showView(next){
   if(next==='alankara')alankara?.render();
 }
 function renderProgress(){
-  const ragaHistory=history.filter(entry=>(entry.raga||DEFAULT_RAGA)===settings.raga&&entry.notes.every(note=>note.index<SWARAS.length));
+  const recentPractice=history.filter(entry=>entry.time>=Date.now()-SCORE_WINDOW_MS);
+  const ragaHistory=recentPractice.filter(entry=>(entry.raga||DEFAULT_RAGA)===settings.raga&&entry.notes.every(note=>note.index<SWARAS.length));
   const count=ragaHistory.length,avg=count?Math.round(ragaHistory.reduce((s,h)=>s+h.accuracy,0)/count):0;const dates=new Set(ragaHistory.map(h=>new Date(h.time).toDateString()));
-  let content=`<p class="eyebrow">YOUR PRACTICE JOURNAL</p><h1 class="progress-intro">Small steps, lasting progress.</h1><p class="page-description">Your ${RAGAS[settings.raga].name} practice on this device.</p>`;
-  if(!count){content+='<div class="empty-progress"><div><h2>Your first note starts the story.</h2><p>Complete a practice exercise to see your pitch accuracy and the swaras to revisit.</p></div><button class="primary-button" data-back-practice>Begin practice</button></div>';}
+  const modeNames={sing:'Learn',repeat:'Learn',next:'Learn',name:'Identify',identify:'Identify',memory:'Recall'};
+  const exerciseNames={1:'Individual swaras',2:'Two swaras',3:'Three swaras'};
+  const scores=[...readScoreJournal().map(journalEntryFromLineScores).filter(Boolean),...recentPractice.map(entry=>({id:`practice:${entry.step}:${entry.mode}`,label:exerciseNames[entry.step]||'Swara practice',raga:entry.raga||DEFAULT_RAGA,base:entry.base,mode:modeNames[entry.mode]||'Learn',score:Math.round(entry.accuracy),tempo:entry.tempo,level:entry.level,time:entry.time}))];
+  const ragaNames=Object.fromEntries(RAGA_LIST.map(raga=>[raga.id,raga.name]));
+  let content=`<p class="eyebrow">YOUR PRACTICE JOURNAL</p><h1 class="progress-intro">Small steps, lasting progress.</h1><p class="page-description">Your scores from the last 30 days, saved on this device.</p>${scores.length?`<h2 class="section-title">Exercise progress</h2>${progressJournalMarkup(scores,ragaNames,noteName)}`:''}<h2 class="section-title">Swara practice · ${RAGAS[settings.raga].name}</h2>`;
+  if(!count){content+=scores.length?'<p class="journal-empty">No individual swara results in the selected raga yet.</p>':'<div class="empty-progress"><div><h2>Your first note starts the story.</h2><p>Complete a practice exercise to see your pitch accuracy and the swaras to revisit.</p></div><button class="primary-button" data-back-practice>Begin practice</button></div>';}
   else{
     content+=`<div class="progress-stats"><div><span class="label">ATTEMPTS</span><strong>${count}</strong></div><div><span class="label">AVERAGE ACCURACY</span><strong>${avg}%</strong></div><div><span class="label">DAYS OF PRACTICE</span><strong>${dates.size}</strong></div></div>`;
     const stats=SWARAS.map((s,i)=>{const notes=ragaHistory.flatMap(h=>h.notes).filter(n=>n.index===i);return {...s,index:i,count:notes.length,accuracy:notes.length?Math.round(notes.reduce((a,n)=>a+n.accuracy,0)/notes.length):null,stability:notes.filter(n=>Number.isFinite(n.stability)).length?Math.round(notes.filter(n=>Number.isFinite(n.stability)).reduce((a,n)=>a+n.stability,0)/notes.filter(n=>Number.isFinite(n.stability)).length):null};});

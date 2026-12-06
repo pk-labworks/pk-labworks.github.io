@@ -2,10 +2,12 @@ import {RAGAS,midiHz} from './music.js?v=20261204-1';
 import {selectionFields} from './selection.js?v=20261204-1';
 import {detectLivePitch} from './swara-live-core.js?v=20261121-1';
 import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261127-1';
-import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261204-1';
+import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261206-1';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261203-1';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
+import {bestLineAttempts} from './score-summary.js?v=20261206-1';
+import {recordScore} from './score-journal.js?v=20261206-1';
 
 // The source lesson uses seven scale degrees. In five-note ragas, omitted
 // swaras move their beats to the end of each line so Aadi taalam stays intact.
@@ -277,7 +279,9 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
       stop('Pattern complete. Choose another pattern above or replay this one.');
       $('sarali-progress-fill').style.width='100%';$('sarali-stage').hidden=true;
       const needsPractice=justSing&&results.some(line=>line.attempts[0]?.score<60);
-      $('sarali-results').innerHTML=patternSummaryMarkup(results,raga.notes,tolerance,{singlePass:justSing,linePlaybackMarkup:justSing?index=>playbackButtons('Play what you sang',!!recording,{line:index,requestedLabel:'Play what is asked'}):null})+(needsPractice?'<button id="sarali-guided-retry" class="primary-button" type="button">Listen and Sing</button>':'');
+      const hasScores=results.length>0&&results.every(line=>line.attempts.length);
+      const saved=!hasScores||recordScore({id:`sarali:${selected}`,label:`Sarali Varasai · ${String(selected+1).padStart(2,'0')}`,raga:settings.raga,base:settings.base,mode:justSing?'Recall':'Learn',tempo,level:settings.level,lineScores:bestLineAttempts(results).map(line=>line.score)});
+      $('sarali-results').innerHTML=patternSummaryMarkup(results,raga.notes,tolerance,{singlePass:justSing,linePlaybackMarkup:justSing?index=>playbackButtons('Play what you sang',!!recording,{line:index,requestedLabel:'Play what is asked'}):null})+(saved?'':'<p class="field-note">This score could not be saved on this device.</p>')+(needsPractice?'<button id="sarali-guided-retry" class="primary-button" type="button">Listen and Sing</button>':'');
       $('sarali-results').hidden=false;
       if(justSing)feedbackStop=attachFeedbackPlayback($('sarali-results'),{sound,playRequestedLine:index=>{const start=sound.ctx.currentTime+.05;scheduleLine(lines[index],raga,settings.base,beat,start);return lines[index].length*beat+.05;},recording,lineSegments:linePlaybackSegments(lines.map(line=>line.length),beat),onError:()=>{$('sarali-status').textContent='Playback could not start. Try again.';}});
       if(needsPractice)$('sarali-guided-retry').onclick=()=>start();
