@@ -6,7 +6,7 @@ import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261203-1';
 import {bestLineAttempts,summarizeLineScores,lineScoreSummaryMarkup} from './score-summary.js?v=20261206-1';
-import {recordScore,phraseExerciseId} from './score-journal.js?v=20261206-2';
+import {recordScore,saveLongTermScore,phraseExerciseId} from './score-journal.js?v=20261206-3';
 
 const STORAGE_KEY='swara-studio-custom-session-v1';
 const SAVED_KEY='swara-studio-saved-exercises-v1';
@@ -287,11 +287,13 @@ export function createPracticeSession({sound,getSettings,onSelection}){
     const weakLines=best.map((line,index)=>({line,index})).filter(({line})=>line.score<60).map(({index})=>index+1);
     const warmup=state.source===WARMUP_TITLE;
     const pattern=warmup?WARMUP_PATTERNS.find(item=>item.notes===state.notes):null;
-    const saved=recordScore({id:phraseExerciseId({source:state.source,savedId:state.savedId,notes:state.notes,warmupPatterns:WARMUP_PATTERNS}),label:warmup?`${WARMUP_TITLE} · ${pattern?.shortLabel||'Sa–Pa–Sa'}`:state.name.trim()||'Build your own phrases',raga:state.raga,base:state.base,mode:justSing?'Recall':'Learn',tempo:state.tempo,level:getSettings().level,score});
-    hostResults.innerHTML=`<h2>Session score: ${score}%</h2><p>${justSing?'One attempt':'Best attempt'} on each line · pitch within ±${tolerance} cents of the target.</p>${lineScoreSummaryMarkup(lineScores)}${saved?'':'<p class="field-note">This score could not be saved on this device.</p>'}<div class="session-result-lines">${best.map((line,index)=>{
+    const scoreEntry={time:Date.now(),id:phraseExerciseId({source:state.source,savedId:state.savedId,notes:state.notes,warmupPatterns:WARMUP_PATTERNS}),label:warmup?`${WARMUP_TITLE} · ${pattern?.shortLabel||'Sa–Pa–Sa'}`:state.name.trim()||'Build your own phrases',raga:state.raga,base:state.base,mode:justSing?'Recall':'Learn',tempo:state.tempo,level:getSettings().level,score};
+    const saved=recordScore(scoreEntry,scoreEntry.time);
+    hostResults.innerHTML=`<h2>Session score: ${score}%</h2><p>${justSing?'One attempt':'Best attempt'} on each line · pitch within ±${tolerance} cents of the target.</p>${lineScoreSummaryMarkup(lineScores)}${saved?'<button class="secondary-button score-save-button" type="button" data-save-current-score>Save score</button>':'<p class="field-note">This score could not be saved on this device.</p>'}<div class="session-result-lines">${best.map((line,index)=>{
       const weak=line.details.map((note,position)=>({note,position})).filter(({note})=>note.score<60);
       return `<div class="session-result-line"><div class="session-result-heading"><strong>Line ${index+1}: ${line.score}%</strong><span>${results[index].attempts.length} ${results[index].attempts.length===1?'attempt':'attempts'}${weak.length?` · ${weak.length} ${weak.length===1?'note needs':'notes need'} practice`:' · Well done'}</span></div>${weak.length?`<ul class="session-note-reasons">${weak.map(({note,position})=>`<li><span>Beat ${position+1} · ${swaraLabel(notes[note.index])} · ${note.score}%</span><span>${note.reason}</span></li>`).join('')}</ul>`:''}${justSing?playbackButtons('Play what you sang',!!recording,{line:index,requestedLabel:'Play what is asked'}):''}</div>`;
     }).join('')}</div><p class="session-guidance">${weakLines.length?`Practice ${weakLines.length===1?'line':'lines'} ${weakLines.join(', ')} again, focusing on the notes listed above.`:'All lines reached 60%. Keep practicing at a comfortable tempo.'}</p>${justSing&&weakLines.length?'<button id="session-guided-retry" class="primary-button" type="button">Learn</button>':''}`;
+    hostResults.querySelector('[data-save-current-score]')?.addEventListener('click',event=>{if(saveLongTermScore(scoreEntry)){event.currentTarget.textContent='Saved';event.currentTarget.disabled=true;}else setError('Score could not be saved on this device.');});
     if(justSing)feedbackStop=attachFeedbackPlayback(hostResults,{sound,playRequestedLine:index=>playRequestedLine(lines[index],notes,beat),recording,lineSegments:linePlaybackSegments(lines.map(line=>line.indices.length),beat),onError:()=>setError('Playback could not start. Try again.')});
     if(justSing&&weakLines.length)$('session-guided-retry').onclick=()=>start();
     hostResults.scrollIntoView({block:'start'});

@@ -1,14 +1,16 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261204-1';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
 import {createTools} from './tools.js?v=20261204-1';
-import {createPracticeSession} from './session.js?v=20261206-2';
-import {createSaraliVarasai} from './sarali.js?v=20261206-2';
-import {createAlankaras} from './alankara.js?v=20261206-2';
+import {createPracticeSession} from './session.js?v=20261206-3';
+import {createSaraliVarasai} from './sarali.js?v=20261206-3';
+import {createAlankaras} from './alankara.js?v=20261206-3';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261204-1';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261203-1';
-import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,longTermScoresEnabled,setLongTermScoresEnabled,archiveScoreIfEnabled,progressJournalMarkup} from './score-journal.js?v=20261206-2';
+import {createRoundPicker} from './round-picker.js?v=20261206-3';
+import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261206-3';
 const $=id=>document.getElementById(id);
 const sound=new SoundEngine();
+const roundPicker=createRoundPicker();
 const defaultRanges=()=>Object.fromEntries([1,2,3].map(step=>[step,{lower:false,upper:false}]));
 const readRanges=value=>Object.fromEntries([1,2,3].map(step=>[step,{lower:value?.[step]?.lower===true,upper:value?.[step]?.upper===true}]));
 const defaults={base:56,raga:DEFAULT_RAGA,level:'beginner',duration:'3',tempo:25,ranges:defaultRanges(),sequential:false};
@@ -40,7 +42,7 @@ try{
 let RAGA_NOTES=RAGAS[settings.raga].notes,SWARAS=practiceSwaras(RAGAS[settings.raga]);
 const swaraHz=(base,index)=>swaraHzFor(base,index,SWARAS);
 const scorePitch=(samples,targets,secondsPerNote,base,tolerance)=>scorePitchFor(samples,targets,secondsPerNote,base,tolerance,SWARAS,60);
-let step=1,mode='sing',reference=[0],targets=[0],responseTargets=[0],answers=[],lastSequence='',sequenceCursor=0,phase='idle',attempt=1,exercise=1,controller=null,samples=[],view='practice',drone=false,animation=0,recordStart=0,lastSample=0,totalSeconds=60/25,pitchFillVoicedSeconds=0,pitchFillNote=-1,previewing=false,previewReturnPhase='idle',feedbackStop=null,tools=null,session=null,sarali=null,alankara=null,micBuffer=null;
+let step=1,mode='sing',reference=[0],targets=[0],responseTargets=[0],answers=[],roundStatus=null,phase='idle',attempt=1,exercise=1,controller=null,samples=[],view='practice',drone=false,animation=0,recordStart=0,lastSample=0,totalSeconds=60/25,pitchFillVoicedSeconds=0,pitchFillNote=-1,previewing=false,previewReturnPhase='idle',feedbackStop=null,tools=null,session=null,sarali=null,alankara=null,micBuffer=null;
 const titles={1:['THE FOUNDATIONS','One swara at a time.','Listen closely. Sing freely. Let your ear lead the way.'],2:['A STEP FORWARD','One note leads to another.','Hold two sounds in your mind, then find each swara.'],3:['MUSICAL MEMORY','Let three notes become one.','Listen for the shape of a phrase, then respond in order.']};
 const isIdentification=()=>mode==='name';
 const isMemory=()=>mode==='memory';
@@ -98,7 +100,7 @@ function updateConfig(){
 function setSelection({base,raga}){
   if(busy()||!SHRUTHIS.includes(base)||!RAGAS[raga]?.notes)return;
   settings.base=base;settings.raga=raga;RAGA_NOTES=RAGAS[raga].notes;SWARAS=practiceSwaras(RAGAS[raga]);
-  samples=[];attempt=1;sequenceCursor=0;
+  samples=[];attempt=1;roundPicker.clear();
   if(drone)sound.toggleDrone(base,true).catch(()=>{drone=false;updateDroneButton();toast('Shruthi drone could not restart. Try again.');});
   updateConfig();renderExercise();save();
   if(view==='library')renderLibrary();
@@ -110,23 +112,11 @@ function setSelection({base,raga}){
 }
 function selectRaga(id){setSelection({base:settings.base,raga:id});}
 function chooseExercise(){
-  if(step===1&&settings.sequential){
-    const notes=availableIndices().sort((a,b)=>SWARAS[a].offset-SWARAS[b].offset);
-    targets=[notes[sequenceCursor%notes.length]];
-    sequenceCursor++;
-    reference=[...targets];
-    return;
-  }
-  for(let attempt=0;attempt<12;attempt++){
-    const notes=availableIndices();
-    for(let i=notes.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [notes[i],notes[j]]=[notes[j],notes[i]];
-    }
-    targets=notes.slice(0,step);
-    const key=`${step}:${targets.join(',')}`;
-    if(key!==lastSequence){lastSequence=key;break;}
-  }
+  const notes=availableIndices().sort((a,b)=>SWARAS[a].offset-SWARAS[b].offset);
+  const sequential=step===1&&settings.sequential;
+  const key=JSON.stringify([step,mode,settings.raga,settings.base,settings.ranges[step],sequential]);
+  roundStatus=roundPicker.next(key,notes,step,{sequential});
+  targets=roundStatus.notes;
   reference=[...targets];
 }
 function renderExercise(newSequence=true){
@@ -147,7 +137,7 @@ function renderExercise(newSequence=true){
   $('target-western').textContent=concealed?senseOrder():isMemory()?'':noteReadout(reference[0]);
   $('sequence').hidden=responseTargets.length===1&&!concealed;
   $('sequence').innerHTML=responseTargets.map(i=>`<span>${concealed?'?':SWARAS[i].name}</span>`).join('');
-  $('duration-caption').textContent=(step===1&&settings.sequential?'Low to high · ':'')+`Sa + ${count} ${count===1?'swara':'swaras'} · ${settings.tempo} BPM · one beat per swara`;
+  $('duration-caption').textContent=`Round ${roundStatus.round} · ${roundStatus.covered}/${roundStatus.total} swaras chosen · ${step===1&&settings.sequential?'Low to high · ':''}Sa + ${count} ${count===1?'swara':'swaras'} · ${settings.tempo} BPM`;
   $('exercise-panel').classList.remove('show-result','memory-result');$('answer-options').hidden=true;$('feedback').hidden=true;answers=[];setPhase('idle',idlePrompt());resetPitchFill();
 }
 function resetPitchFill(){
@@ -314,7 +304,7 @@ function submitAnswer(){
 function finishResult(result,recording=null){
   setPhase('result',result.pass?'A good note to build on.':isMemory()?'Try the swara again from memory.':'Listen again. There’s room to grow.');$('note-kicker').textContent=isMemory()?'FROM MEMORY':'YOUR REFERENCE';$('sequence').querySelectorAll('span').forEach(el=>el.classList.remove('current'));
   const entry=compactPracticeResult({time:Date.now(),step,mode,raga:settings.raga,base:settings.base,level:settings.level,tempo:settings.tempo,score:result.accuracy});
-  if(entry){history.push(entry);save();updateDaily();if(!archiveScoreIfEnabled(practiceJournalEntry(entry)))toast('Long term score could not be saved on this device.');}
+  if(entry){history.push(entry);save();updateDaily();}
   let heading=result.pass?'That’s the sound. Keep it with you.':!result.voiced?'Let’s find your voice.':isMemory()?'A small adjustment. Try again.':'A small adjustment. Another listen.';
   let body='';
   if(result.identification){
@@ -336,9 +326,10 @@ function finishResult(result,recording=null){
   const playback=isIdentification()?playbackButtons('Play your choices'):isMemory()?playbackButtons('Play what you sang',!!recording):'';
   const weakNotes=result.details.map((detail,position)=>({detail,position})).filter(({detail})=>detail.accuracy<60);
   const weakMarkup=!result.identification&&weakNotes.length?`<p>Below 60%: ${weakNotes.map(({detail,position})=>`${responseTargets.length>1?`note ${position+1} `:''}${swaraLabel(detail.index)} (${detail.accuracy}%)`).join(', ')}.</p>`:'';
-  $('exercise-panel').classList.add('show-result');$('exercise-panel').classList.toggle('memory-result',isMemory());$('feedback').hidden=false;$('feedback').innerHTML=`<h3>${heading}</h3><p>${body}</p>${weakMarkup}${result.identification?'':`<div class="feedback-stat">Phrase score: ${result.accuracy}% · each swara needs at least 60%${!result.voiced?' · No reliable voice detected':''}</div>`}${playback}<div class="result-notes">${result.details.map(d=>`<span>${SWARAS[d.index].name} · ${d.detected?d.accuracy+'%':'not heard'}${d.stability!==null&&d.stability!==undefined?' · '+Math.round(d.stability)+'¢ variation':''}</span>`).join('')}</div>${recallMarkup}<div class="feedback-actions"><button class="primary-button" id="next-exercise">Next exercise</button><button class="secondary-button" id="retry-exercise">${isMemory()?'Try again':'Listen & retry'}</button></div>`;
+  $('exercise-panel').classList.add('show-result');$('exercise-panel').classList.toggle('memory-result',isMemory());$('feedback').hidden=false;$('feedback').innerHTML=`<h3>${heading}</h3><p>${body}</p>${weakMarkup}${result.identification?`<div class="feedback-stat">Score: ${result.accuracy}%</div>`:`<div class="feedback-stat">Phrase score: ${result.accuracy}% · each swara needs at least 60%${!result.voiced?' · No reliable voice detected':''}</div>`}${entry?'<button class="secondary-button score-save-button" id="save-result-score">Save score</button>':''}${playback}<div class="result-notes">${result.details.map(d=>`<span>${SWARAS[d.index].name} · ${d.detected?d.accuracy+'%':'not heard'}${d.stability!==null&&d.stability!==undefined?' · '+Math.round(d.stability)+'¢ variation':''}</span>`).join('')}</div>${recallMarkup}<div class="feedback-actions"><button class="primary-button" id="next-exercise">Next exercise</button><button class="secondary-button" id="retry-exercise">${isMemory()?'Try again':'Listen & retry'}</button></div>`;
   if(playback)feedbackStop=attachFeedbackPlayback($('feedback'),{sound,playRequested:()=>scheduleFeedbackNotes(targets),playAnswer:isIdentification()?()=>scheduleFeedbackNotes(result.answers):null,recording,onError:()=>toast('The comparison could not play. Try again.')});
   $('next-exercise').onclick=nextExercise;$('retry-exercise').onclick=()=>{attempt++;if(mode==='sing'){renderExercise(false);begin();}else begin();};
+  if(entry)$('save-result-score').onclick=event=>{if(saveLongTermScore(practiceJournalEntry(entry))){event.currentTarget.textContent='Saved';event.currentTarget.disabled=true;}else toast('Score could not be saved on this device.');};
 }
 function nextExercise(){
   cancelExercise();exercise++;attempt=1;
@@ -370,19 +361,28 @@ function showView(next){
 function renderProgress(){
   const recentPractice=history.filter(entry=>entry.time>=Date.now()-SCORE_WINDOW_MS);
   const scores=[...readScoreJournal(),...recentPractice.map(practiceJournalEntry)];
-  const longTerm=readLongTermScores(),longTermOn=longTermScoresEnabled();
+  const longTerm=readLongTermScores();
   const ragaNames=Object.fromEntries(RAGA_LIST.map(raga=>[raga.id,raga.name]));
   const count=scores.length,avg=count?Math.round(scores.reduce((sum,entry)=>sum+entry.score,0)/count):0;
   const dates=new Set(scores.map(entry=>new Date(entry.time).toDateString()));
-  let content=`<p class="eyebrow">YOUR PRACTICE JOURNAL</p><h1 class="progress-intro">Small steps, lasting progress.</h1><p class="page-description">Your session scores are saved on this device.</p><div class="long-term-option"><label for="long-term-scores"><input id="long-term-scores" type="checkbox"${longTermOn?' checked':''}> Keep my latest ${LONG_TERM_LIMIT} scores long term</label><p>When on, new scores replace the oldest after ${LONG_TERM_LIMIT}. Turning it off pauses new long term saves and keeps scores already stored.</p></div><h2 class="section-title">Last 30 days</h2>`;
+  let content=`<p class="eyebrow">YOUR PRACTICE JOURNAL</p><h1 class="progress-intro">Small steps, lasting progress.</h1><p class="page-description">Your session scores are saved on this device. Save individual scores below to keep them long term.</p><h2 class="section-title">Last 30 days</h2>`;
   if(!count){content+='<div class="empty-progress"><div><h2>Your first note starts the story.</h2><p>Complete a practice exercise to see your score here.</p></div><button class="primary-button" data-back-practice>Begin practice</button></div>';}
   else{
-    content+=`<div class="progress-stats"><div><span class="label">SESSIONS</span><strong>${count}</strong></div><div><span class="label">AVERAGE SCORE</span><strong>${avg}%</strong></div><div><span class="label">DAYS OF PRACTICE</span><strong>${dates.size}</strong></div></div>${progressJournalMarkup(scores,ragaNames,noteName)}`;
+    content+=`<div class="progress-stats"><div><span class="label">SESSIONS</span><strong>${count}</strong></div><div><span class="label">AVERAGE SCORE</span><strong>${avg}%</strong></div><div><span class="label">DAYS OF PRACTICE</span><strong>${dates.size}</strong></div></div>${progressJournalMarkup(scores,ragaNames,noteName,{canSave:true,savedScores:longTerm})}`;
   }
-  content+=`<h2 class="section-title">Long term scores · ${longTerm.length}/${LONG_TERM_LIMIT}</h2>${longTerm.length?progressJournalMarkup(longTerm,ragaNames,noteName):'<p class="journal-empty">Turn on long term saving to keep up to 30 scores beyond the rolling 30 days.</p>'}<p class="field-note">Only session scores and exercise settings are saved. Note feedback is shown when you finish an exercise.</p>`;
+  content+=`<h2 class="section-title" id="long-term-heading">Saved scores · ${longTerm.length}/${LONG_TERM_LIMIT}</h2><div id="long-term-list">${longTerm.length?progressJournalMarkup(longTerm,ragaNames,noteName):'<p class="journal-empty">Use Save score on a result or in the 30-day history. When you save more than 30, the oldest saved score is removed.</p>'}</div><p class="field-note">Only session scores and exercise settings are saved. Note feedback is shown when you finish an exercise.</p>`;
   $('progress-view').innerHTML=content;
   $('progress-view').querySelector('[data-back-practice]')?.addEventListener('click',()=>showView('practice'));
-  $('long-term-scores').onchange=event=>{if(setLongTermScoresEnabled(event.target.checked,scores))renderProgress();else{event.target.checked=!event.target.checked;toast('Long term scores could not be saved on this device.');}};
+  $('progress-view').onclick=event=>{
+    const button=event.target.closest('[data-save-score]');if(!button)return;
+    const entry=scores.find(score=>scoreIdentity(score)===button.dataset.saveScore);
+    if(!entry)return;
+    if(!saveLongTermScore(entry)){toast('Score could not be saved on this device.');return;}
+    const saved=readLongTermScores(),savedKeys=new Set(saved.map(scoreIdentity));
+    $('progress-view').querySelectorAll('[data-save-score]').forEach(item=>{const stored=savedKeys.has(item.dataset.saveScore);item.disabled=stored;item.textContent=stored?'Saved':'Save score';});
+    $('long-term-heading').textContent=`Saved scores · ${saved.length}/${LONG_TERM_LIMIT}`;
+    $('long-term-list').innerHTML=progressJournalMarkup(saved,ragaNames,noteName);
+  };
 }
 function renderLibrary(){
   const cards=RAGA_LIST.map(raga=>{
@@ -416,13 +416,13 @@ $('practice-tempo').addEventListener('change',event=>{
 });
 document.querySelectorAll('#octave-options input').forEach(input=>input.addEventListener('change',()=>{
   if(input.id==='practice-sequential'){
-    settings.sequential=input.checked;sequenceCursor=0;exercise=1;
+    settings.sequential=input.checked;roundPicker.clear();exercise=1;
     cancelExercise();renderExercise();save();
     if(mode==='sing')begin();
     return;
   }
   settings.ranges[step][input.id==='include-lower'?'lower':'upper']=input.checked;
-  cancelExercise();attempt=1;sequenceCursor=0;renderExercise();save();
+  cancelExercise();attempt=1;roundPicker.clear();renderExercise();save();
   if(mode==='sing')begin();
 }));
 $('settings-dialog').querySelector('form').addEventListener('submit',event=>{if(event.submitter?.value!=='save')return;settings.level=$('level-select').value;setSelection({base:Number($('shruthi-select').value),raga:$('raga-select').value});toast('Your practice settings are saved.');});
@@ -434,8 +434,8 @@ $('answer-clear').onclick=()=>{if(phase==='answer'&&answers.length){answers=[];u
 $('answer-submit').onclick=submitAnswer;
 $('begin').onclick=()=>{if(phase==='result')attempt++;begin();};$('preview-note').onclick=preview;
 // Tabs follow standard keyboard behavior as well as pointer interaction.
-const tabs=[...document.querySelectorAll('[data-mode]')];tabs.forEach((b,i)=>{b.onclick=()=>{if(mode===b.dataset.mode)return;cancelExercise();mode=b.dataset.mode;attempt=1;samples=[];syncPath();renderExercise(false);if(mode==='sing')begin();};b.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const index=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[index].focus();tabs[index].click();}};});
-document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{cancelExercise();step=Number(b.dataset.step);mode='sing';attempt=1;sequenceCursor=0;samples=[];syncPath();renderExercise();showView('practice');begin();});
+const tabs=[...document.querySelectorAll('[data-mode]')];tabs.forEach((b,i)=>{b.onclick=()=>{if(mode===b.dataset.mode)return;cancelExercise();mode=b.dataset.mode;attempt=1;samples=[];syncPath();renderExercise();if(mode==='sing')begin();};b.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const index=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[index].focus();tabs[index].click();}};});
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{cancelExercise();step=Number(b.dataset.step);mode='sing';attempt=1;samples=[];syncPath();renderExercise();showView('practice');begin();});
 document.querySelector('[data-find-shruthi]').onclick=()=>{tools.openFind();showView('tools');};
 document.querySelector('[data-warmup]').onclick=()=>{session.loadWarmup({base:settings.base,raga:settings.raga});showView('session');};
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(b.dataset.view==='session')session.openBuilder();if(b.dataset.view==='tools')tools.openTools();showView(b.dataset.view);});

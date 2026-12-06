@@ -2,7 +2,6 @@ import {summarizeLineScores} from './score-summary.js?v=20261206-1';
 
 const KEY='swara-studio-score-journal-v1';
 const LONG_TERM_KEY='swara-studio-long-term-scores-v1';
-const LONG_TERM_SETTING='swara-studio-long-term-enabled-v1';
 export const SCORE_WINDOW_MS=30*24*60*60*1000;
 export const LONG_TERM_LIMIT=30;
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -37,7 +36,6 @@ export function recordScore(entry,now=Date.now()){
   try{
     const all=[...readScoreJournal(now),record];
     localStorage.setItem(KEY,JSON.stringify(all));
-    archiveScoreIfEnabled(record,now);
     return true;
   }catch{return false;}
 }
@@ -52,36 +50,15 @@ export function readLongTermScores(now=Date.now()){
   }catch{return [];}
 }
 
-export function longTermScoresEnabled(){
-  try{return localStorage.getItem(LONG_TERM_SETTING)==='true';}catch{return false;}
-}
+export const scoreIdentity=record=>JSON.stringify([record.time,record.id,record.raga,record.base,record.mode,record.score]);
 
-export function archiveScoreIfEnabled(entry,now=Date.now()){
-  if(!longTermScoresEnabled())return true;
+export function saveLongTermScore(entry,now=Date.now()){
   const record=compactRecord(entry);
   if(!valid(record,now,true))return false;
   try{
     const current=readLongTermScores(now);
-    const key=item=>[item.time,item.id,item.raga,item.base,item.mode].join('|');
-    const next=[...current.filter(item=>key(item)!==key(record)),record].sort((a,b)=>a.time-b.time).slice(-LONG_TERM_LIMIT);
+    const next=[...current.filter(item=>scoreIdentity(item)!==scoreIdentity(record)),record].sort((a,b)=>a.time-b.time).slice(-LONG_TERM_LIMIT);
     localStorage.setItem(LONG_TERM_KEY,JSON.stringify(next));
-    return true;
-  }catch{return false;}
-}
-
-export function setLongTermScoresEnabled(enabled,recentScores=[],now=Date.now()){
-  try{
-    if(enabled){
-      const old=readLongTermScores(now);
-      const byKey=new Map();
-      for(const source of [...old,...recentScores]){
-        const record=compactRecord(source);
-        if(valid(record,now,true))byKey.set([record.time,record.id,record.raga,record.base,record.mode].join('|'),record);
-      }
-      const next=[...byKey.values()].sort((a,b)=>a.time-b.time).slice(-LONG_TERM_LIMIT);
-      localStorage.setItem(LONG_TERM_KEY,JSON.stringify(next));
-    }
-    localStorage.setItem(LONG_TERM_SETTING,String(enabled));
     return true;
   }catch{return false;}
 }
@@ -95,8 +72,9 @@ export function phraseExerciseId({source,savedId,notes,warmupPatterns}){
   return `phrase:${(hash>>>0).toString(36)}`;
 }
 
-export function progressJournalMarkup(entries,ragaNames,noteName){
+export function progressJournalMarkup(entries,ragaNames,noteName,{canSave=false,savedScores=[]}={}){
   if(!entries.length)return '<p class="journal-empty">Complete an exercise to start a 30-day score history.</p>';
+  const saved=new Set(savedScores.map(scoreIdentity));
   const groups=new Map();
   for(const entry of entries){
     const key=[entry.id,entry.raga,entry.base,entry.mode].join('|');
@@ -109,7 +87,9 @@ export function progressJournalMarkup(entries,ragaNames,noteName){
     const trend=group.length===1?'One result':delta>0?`Up ${delta} points`:delta<0?`Down ${Math.abs(delta)} points`:'No change';
     const detail=group.map(entry=>{
       const context=`${entry.tempo?` · ${escapeHtml(entry.tempo)} BPM`:''}${entry.level?` · ${escapeHtml(entry.level)}`:''}`;
-      return `<li><time datetime="${new Date(entry.time).toISOString()}">${new Date(entry.time).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</time><strong>${entry.score}%</strong>${context}</li>`;
+      const stored=saved.has(scoreIdentity(entry));
+      const action=canSave?`<button class="journal-save" type="button" data-save-score="${escapeHtml(scoreIdentity(entry))}"${stored?' disabled':''}>${stored?'Saved':'Save score'}</button>`:'';
+      return `<li><span class="journal-entry-main"><time datetime="${new Date(entry.time).toISOString()}">${new Date(entry.time).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</time><strong>${entry.score}%</strong>${context}</span>${action}</li>`;
     }).join('');
     return `<details class="journal-group"><summary><span class="journal-exercise"><strong>${escapeHtml(last.label)}</strong><small>${escapeHtml(ragaNames[last.raga]||last.raga)} · ${escapeHtml(noteName(last.base))} · ${last.mode}</small></span><span class="journal-trend">${group.length===1?`${last.score}%`:`${first.score}% → ${last.score}%`}<small>${trend} · ${group.length} ${group.length===1?'session':'sessions'}</small></span></summary><ol class="journal-history">${detail}</ol></details>`;
   }).join('')}</div>`;
