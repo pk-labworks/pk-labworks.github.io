@@ -1,19 +1,42 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261204-1';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
 import {createTools} from './tools.js?v=20261204-1';
-import {createPracticeSession} from './session.js?v=20261206-1';
-import {createSaraliVarasai} from './sarali.js?v=20261206-1';
-import {createAlankaras} from './alankara.js?v=20261206-1';
+import {createPracticeSession} from './session.js?v=20261206-2';
+import {createSaraliVarasai} from './sarali.js?v=20261206-2';
+import {createAlankaras} from './alankara.js?v=20261206-2';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261204-1';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261203-1';
-import {SCORE_WINDOW_MS,readScoreJournal,journalEntryFromLineScores,progressJournalMarkup} from './score-journal.js?v=20261206-1';
+import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,longTermScoresEnabled,setLongTermScoresEnabled,archiveScoreIfEnabled,progressJournalMarkup} from './score-journal.js?v=20261206-2';
 const $=id=>document.getElementById(id);
 const sound=new SoundEngine();
 const defaultRanges=()=>Object.fromEntries([1,2,3].map(step=>[step,{lower:false,upper:false}]));
 const readRanges=value=>Object.fromEntries([1,2,3].map(step=>[step,{lower:value?.[step]?.lower===true,upper:value?.[step]?.upper===true}]));
 const defaults={base:56,raga:DEFAULT_RAGA,level:'beginner',duration:'3',tempo:25,ranges:defaultRanges(),sequential:false};
-let settings={...defaults,ranges:defaultRanges()},history=[];
-try{const stored=JSON.parse(localStorage.getItem('swara-studio-v1')||'{}');const s=stored.settings||{};settings={base:SHRUTHIS.includes(s.base)?s.base:56,raga:RAGAS[s.raga]?.notes?s.raga:DEFAULT_RAGA,level:['beginner','intermediate','advanced'].includes(s.level)?s.level:'beginner',duration:['3','5','10'].includes(s.duration)?s.duration:defaults.duration,tempo:Number.isInteger(s.tempo)&&s.tempo>=25&&s.tempo<=300?s.tempo:defaults.tempo,ranges:readRanges(s.ranges),sequential:s.sequential===true};history=Array.isArray(stored.history)?stored.history.filter(h=>Number.isFinite(h.accuracy)&&h.accuracy>=0&&h.accuracy<=100&&Number.isFinite(h.time)&&h.time>=Date.now()-SCORE_WINDOW_MS&&h.time<=Date.now()+60*60*1000&&SHRUTHIS.includes(h.base)&&Number.isInteger(h.step)&&h.step>=1&&h.step<=4&&Array.isArray(h.notes)&&h.notes.every(n=>n&&Number.isInteger(n.index)&&n.index>=0&&n.index<20)):[];}catch{}
+const HISTORY_KEY='swara-studio-v1';
+const validModes=['sing','name','memory','repeat','next','identify'];
+const progressModes={sing:'Learn',repeat:'Learn',next:'Learn',name:'Identify',identify:'Identify',memory:'Recall'};
+const progressExercises={1:'Individual swaras',2:'Two swaras',3:'Three swaras'};
+const practiceJournalEntry=entry=>({id:`practice:${entry.step}:${entry.mode}`,label:progressExercises[entry.step]||'Swara practice',raga:entry.raga,base:entry.base,mode:progressModes[entry.mode]||'Learn',score:entry.score,tempo:entry.tempo,level:entry.level,time:entry.time});
+function compactPracticeResult(entry,now=Date.now()){
+  const score=Number.isFinite(entry?.score)?entry.score:entry?.accuracy;
+  if(!entry||!Number.isFinite(entry.time)||entry.time<now-SCORE_WINDOW_MS||entry.time>now+60*60*1000||
+    !Number.isFinite(score)||score<0||score>100||!SHRUTHIS.includes(entry.base)||
+    !Number.isInteger(entry.step)||entry.step<1||entry.step>4)return null;
+  return {time:entry.time,step:entry.step,mode:validModes.includes(entry.mode)?entry.mode:'sing',
+    raga:RAGAS[entry.raga]?entry.raga:DEFAULT_RAGA,base:entry.base,
+    level:['beginner','intermediate','advanced'].includes(entry.level)?entry.level:'beginner',
+    tempo:Number.isInteger(entry.tempo)&&entry.tempo>=25&&entry.tempo<=300?entry.tempo:undefined,
+    score:Math.round(score)};
+}
+let settings={...defaults,ranges:defaultRanges()},history=[],historyNeedsCompaction=false;
+try{
+  const stored=JSON.parse(localStorage.getItem(HISTORY_KEY)||'{}'),s=stored.settings||{};
+  settings={base:SHRUTHIS.includes(s.base)?s.base:56,raga:RAGAS[s.raga]?.notes?s.raga:DEFAULT_RAGA,level:['beginner','intermediate','advanced'].includes(s.level)?s.level:'beginner',duration:['3','5','10'].includes(s.duration)?s.duration:defaults.duration,tempo:Number.isInteger(s.tempo)&&s.tempo>=25&&s.tempo<=300?s.tempo:defaults.tempo,ranges:readRanges(s.ranges),sequential:s.sequential===true};
+  if(Array.isArray(stored.history)){
+    history=stored.history.map(entry=>compactPracticeResult(entry)).filter(Boolean);
+    historyNeedsCompaction=JSON.stringify(history)!==JSON.stringify(stored.history);
+  }
+}catch{}
 let RAGA_NOTES=RAGAS[settings.raga].notes,SWARAS=practiceSwaras(RAGAS[settings.raga]);
 const swaraHz=(base,index)=>swaraHzFor(base,index,SWARAS);
 const scorePitch=(samples,targets,secondsPerNote,base,tolerance)=>scorePitchFor(samples,targets,secondsPerNote,base,tolerance,SWARAS,60);
@@ -35,7 +58,7 @@ const singButtonLabel=()=>{
   const phrase=names.length<3?names.join(' and '):`${names.slice(0,-1).join(', ')} and ${names.at(-1)}`;
   return `I will play Sa you sing ${phrase}`;
 };
-function save(){history=history.filter(entry=>entry.time>=Date.now()-SCORE_WINDOW_MS);try{localStorage.setItem('swara-studio-v1',JSON.stringify({settings,history}));}catch{toast('Device storage is unavailable. This session will remain open, but progress may not be saved.');}}
+function save(){history=history.filter(entry=>entry.time>=Date.now()-SCORE_WINDOW_MS);try{localStorage.setItem(HISTORY_KEY,JSON.stringify({settings,history}));historyNeedsCompaction=false;}catch{toast('Device storage is unavailable. This session will remain open, but progress may not be saved.');}}
 let toastTimer;
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,5500);}
 function beatSeconds(){return 60/settings.tempo;}
@@ -290,7 +313,8 @@ function submitAnswer(){
 }
 function finishResult(result,recording=null){
   setPhase('result',result.pass?'A good note to build on.':isMemory()?'Try the swara again from memory.':'Listen again. There’s room to grow.');$('note-kicker').textContent=isMemory()?'FROM MEMORY':'YOUR REFERENCE';$('sequence').querySelectorAll('span').forEach(el=>el.classList.remove('current'));
-  const entry={time:Date.now(),step,mode,raga:settings.raga,base:settings.base,level:settings.level,tempo:settings.tempo,accuracy:result.accuracy,pass:result.pass,notes:result.details,voiced:result.voiced};history.push(entry);save();updateDaily();
+  const entry=compactPracticeResult({time:Date.now(),step,mode,raga:settings.raga,base:settings.base,level:settings.level,tempo:settings.tempo,score:result.accuracy});
+  if(entry){history.push(entry);save();updateDaily();if(!archiveScoreIfEnabled(practiceJournalEntry(entry)))toast('Long term score could not be saved on this device.');}
   let heading=result.pass?'That’s the sound. Keep it with you.':!result.voiced?'Let’s find your voice.':isMemory()?'A small adjustment. Try again.':'A small adjustment. Another listen.';
   let body='';
   if(result.identification){
@@ -345,22 +369,20 @@ function showView(next){
 }
 function renderProgress(){
   const recentPractice=history.filter(entry=>entry.time>=Date.now()-SCORE_WINDOW_MS);
-  const ragaHistory=recentPractice.filter(entry=>(entry.raga||DEFAULT_RAGA)===settings.raga&&entry.notes.every(note=>note.index<SWARAS.length));
-  const count=ragaHistory.length,avg=count?Math.round(ragaHistory.reduce((s,h)=>s+h.accuracy,0)/count):0;const dates=new Set(ragaHistory.map(h=>new Date(h.time).toDateString()));
-  const modeNames={sing:'Learn',repeat:'Learn',next:'Learn',name:'Identify',identify:'Identify',memory:'Recall'};
-  const exerciseNames={1:'Individual swaras',2:'Two swaras',3:'Three swaras'};
-  const scores=[...readScoreJournal().map(journalEntryFromLineScores).filter(Boolean),...recentPractice.map(entry=>({id:`practice:${entry.step}:${entry.mode}`,label:exerciseNames[entry.step]||'Swara practice',raga:entry.raga||DEFAULT_RAGA,base:entry.base,mode:modeNames[entry.mode]||'Learn',score:Math.round(entry.accuracy),tempo:entry.tempo,level:entry.level,time:entry.time}))];
+  const scores=[...readScoreJournal(),...recentPractice.map(practiceJournalEntry)];
+  const longTerm=readLongTermScores(),longTermOn=longTermScoresEnabled();
   const ragaNames=Object.fromEntries(RAGA_LIST.map(raga=>[raga.id,raga.name]));
-  let content=`<p class="eyebrow">YOUR PRACTICE JOURNAL</p><h1 class="progress-intro">Small steps, lasting progress.</h1><p class="page-description">Your scores from the last 30 days, saved on this device.</p>${scores.length?`<h2 class="section-title">Exercise progress</h2>${progressJournalMarkup(scores,ragaNames,noteName)}`:''}<h2 class="section-title">Swara practice · ${RAGAS[settings.raga].name}</h2>`;
-  if(!count){content+=scores.length?'<p class="journal-empty">No individual swara results in the selected raga yet.</p>':'<div class="empty-progress"><div><h2>Your first note starts the story.</h2><p>Complete a practice exercise to see your pitch accuracy and the swaras to revisit.</p></div><button class="primary-button" data-back-practice>Begin practice</button></div>';}
+  const count=scores.length,avg=count?Math.round(scores.reduce((sum,entry)=>sum+entry.score,0)/count):0;
+  const dates=new Set(scores.map(entry=>new Date(entry.time).toDateString()));
+  let content=`<p class="eyebrow">YOUR PRACTICE JOURNAL</p><h1 class="progress-intro">Small steps, lasting progress.</h1><p class="page-description">Your session scores are saved on this device.</p><div class="long-term-option"><label for="long-term-scores"><input id="long-term-scores" type="checkbox"${longTermOn?' checked':''}> Keep my latest ${LONG_TERM_LIMIT} scores long term</label><p>When on, new scores replace the oldest after ${LONG_TERM_LIMIT}. Turning it off pauses new long term saves and keeps scores already stored.</p></div><h2 class="section-title">Last 30 days</h2>`;
+  if(!count){content+='<div class="empty-progress"><div><h2>Your first note starts the story.</h2><p>Complete a practice exercise to see your score here.</p></div><button class="primary-button" data-back-practice>Begin practice</button></div>';}
   else{
-    content+=`<div class="progress-stats"><div><span class="label">ATTEMPTS</span><strong>${count}</strong></div><div><span class="label">AVERAGE ACCURACY</span><strong>${avg}%</strong></div><div><span class="label">DAYS OF PRACTICE</span><strong>${dates.size}</strong></div></div>`;
-    const stats=SWARAS.map((s,i)=>{const notes=ragaHistory.flatMap(h=>h.notes).filter(n=>n.index===i);return {...s,index:i,count:notes.length,accuracy:notes.length?Math.round(notes.reduce((a,n)=>a+n.accuracy,0)/notes.length):null,stability:notes.filter(n=>Number.isFinite(n.stability)).length?Math.round(notes.filter(n=>Number.isFinite(n.stability)).reduce((a,n)=>a+n.stability,0)/notes.filter(n=>Number.isFinite(n.stability)).length):null};});
-    const recent=ragaHistory.slice(-5);const ready=recent.length===5&&recent.every(h=>h.pass);const recommendedStep=ready?Math.min(recent.at(-1).step+1,3):1;
-    content+=`<div class="recommendation"><p><strong>${ready?'Ready for a new kind of listening.':`Keep listening with a fresh sequence.`}</strong>${ready?'Your last five attempts met the accuracy target. Explore the next step on your learning path.':`The app will choose the next swaras for you. Replay the sequence as often as you need.`}</p><button class="primary-button" id="recommended-practice" data-rec-step="${recommendedStep}">Continue practice</button></div><h2 class="section-title">A closer look at each swara</h2><table class="data-table"><thead><tr><th>SWARA</th><th>ATTEMPTS</th><th>ACCURACY</th><th>PITCH VARIATION</th></tr></thead><tbody>${stats.map(s=>`<tr><td>${s.name} <small>${s.variant}</small></td><td>${s.count||'—'}</td><td>${s.accuracy===null?'—':s.accuracy+'%'}</td><td>${s.stability===null?'—':s.stability+' cents'}</td></tr>`).join('')}</tbody></table><h2 class="section-title">Recent practice</h2><table class="data-table"><thead><tr><th>WHEN</th><th>EXERCISE</th><th>SHRUTHI</th><th>ACCURACY</th></tr></thead><tbody>${[...ragaHistory].reverse().slice(0,15).map(h=>`<tr><td>${new Date(h.time).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</td><td>${({sing:'Singing',name:'Naming',memory:'From memory',repeat:'Singing',next:'Singing',identify:'Naming'})[h.mode]||'Practice'} · Step ${h.step} · ${h.notes.map(n=>SWARAS[n.index].name).join(' ')}</td><td>${noteName(h.base)}</td><td>${h.accuracy}%</td></tr>`).join('')}</tbody></table><p class="field-note">Pitch accuracy is the proportion of detected voice frames within the selected tolerance. Variation is the median pitch spread. This journal stays on this browser and device.</p>`;
-  }$('progress-view').innerHTML=content;
+    content+=`<div class="progress-stats"><div><span class="label">SESSIONS</span><strong>${count}</strong></div><div><span class="label">AVERAGE SCORE</span><strong>${avg}%</strong></div><div><span class="label">DAYS OF PRACTICE</span><strong>${dates.size}</strong></div></div>${progressJournalMarkup(scores,ragaNames,noteName)}`;
+  }
+  content+=`<h2 class="section-title">Long term scores · ${longTerm.length}/${LONG_TERM_LIMIT}</h2>${longTerm.length?progressJournalMarkup(longTerm,ragaNames,noteName):'<p class="journal-empty">Turn on long term saving to keep up to 30 scores beyond the rolling 30 days.</p>'}<p class="field-note">Only session scores and exercise settings are saved. Note feedback is shown when you finish an exercise.</p>`;
+  $('progress-view').innerHTML=content;
   $('progress-view').querySelector('[data-back-practice]')?.addEventListener('click',()=>showView('practice'));
-  $('recommended-practice')?.addEventListener('click',e=>{const b=e.currentTarget;step=Number(b.dataset.recStep);mode='sing';syncPath();renderExercise();showView('practice');begin();});
+  $('long-term-scores').onchange=event=>{if(setLongTermScoresEnabled(event.target.checked,scores))renderProgress();else{event.target.checked=!event.target.checked;toast('Long term scores could not be saved on this device.');}};
 }
 function renderLibrary(){
   const cards=RAGA_LIST.map(raga=>{
@@ -425,3 +447,5 @@ session=createPracticeSession({sound,getSettings:()=>settings,onSelection:setSel
 sarali=createSaraliVarasai({sound,getSettings:()=>settings,onSelection:setSelection});
 alankara=createAlankaras({sound,getSettings:()=>settings,onSelection:setSelection});
 updateConfig();updateDroneButton();syncPath();renderExercise();
+if(historyNeedsCompaction)save();
+readScoreJournal();
