@@ -563,7 +563,7 @@ dialog{max-height:calc(100vh - 32px);overflow-y:auto}
 .journal-entry-main{min-width:0}
 
 /* Ear-training preference: keep the exercise and tuning feedback, hide note callouts. */
-#settings-dialog .settings-check{display:flex;align-items:center;gap:9px;margin:18px 0 4px;font-size:12px;font-weight:650;cursor:pointer}
+#settings-dialog .settings-check{display:flex;align-items:center;justify-content:flex-start;gap:9px;margin:18px 0 4px;font-size:12px;font-weight:650;cursor:pointer}
 #settings-dialog .settings-check input{accent-color:var(--green);width:17px;height:17px;margin:0}
 body.hide-note-callouts .practice-layout:not(.memory-mode) #target-name,
 body.hide-note-callouts .practice-layout:not(.memory-mode) #target-western,
