@@ -151,11 +151,14 @@ export function scorePitch(samples,targets,secondsPerNote,base,tolerance,notes=R
     const frames=samples.filter(p=>p.t>=n*secondsPerNote+onset&&p.t<(n+1)*secondsPerNote&&p.hz);
     const target=swaraHz(base,index,notes), deviations=frames.map(p=>centsBetween(p.hz,target));
     const center=median(deviations), spread=center===null?null:median(deviations.map(d=>Math.abs(d-center)));
-    const pitchAccuracy=frames.length?100*deviations.filter(d=>Math.abs(d)<=tolerance).length/frames.length:0;
+    const correct=deviations.filter(d=>Math.abs(d)<=tolerance).length;
+    const sharp=deviations.filter(d=>d>tolerance).length;
+    const flat=deviations.length-correct-sharp;
+    const pitchAccuracy=frames.length?100*correct/frames.length:0;
     const coverage=Math.min(1,frames.length/Math.max(1,(secondsPerNote-onset)*16));
     const held=frames.length>=Math.min(8,Math.max(2,Math.ceil((secondsPerNote-onset)*8)));
     const accuracy=held?Math.round(pitchAccuracy*coverage):0;
-    return {index,accuracy,cents:center,stability:spread,coverage,detected:held,pass:accuracy>=passingScore};
+    return {index,accuracy,cents:center,stability:spread,coverage,detected:held,pass:accuracy>=passingScore,pitchBalance:{correct,sharp,flat,coverage}};
   });
   const average=Math.round(details.reduce((sum,d)=>sum+d.accuracy,0)/details.length);
   const accuracy=details.some(note=>note.accuracy<passingScore)?Math.min(average,passingScore-1):average;
@@ -243,15 +246,16 @@ export class SoundEngine{
     this.stream=stream;this.source=this.ctx.createMediaStreamSource(this.stream);this.analyser=this.ctx.createAnalyser();this.analyser.fftSize=2048;this.source.connect(this.analyser);
   }
   startRecording(){
-    const chunks=[];this.chunks=chunks;this.recordingEnded=Promise.resolve(null);
+    const chunks=[];this.chunks=chunks;this.recordBlob=null;this.recordingEnded=Promise.resolve(null);
     if(!this.stream||!window.MediaRecorder)return;
     const preferred=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));
     try{this.recorder=new MediaRecorder(this.stream,preferred?{mimeType:preferred}:undefined);}catch{return;}
     const recorder=this.recorder;
-    this.recordingEnded=new Promise(resolve=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{if(this.recordUrl)URL.revokeObjectURL(this.recordUrl);const blob=new Blob(chunks,{type:recorder.mimeType});this.recordUrl=blob.size?URL.createObjectURL(blob):null;resolve(this.recordUrl);};});
+    this.recordingEnded=new Promise(resolve=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{if(this.recordUrl)URL.revokeObjectURL(this.recordUrl);const blob=new Blob(chunks,{type:recorder.mimeType});this.recordBlob=blob.size?blob:null;this.recordUrl=this.recordBlob?URL.createObjectURL(this.recordBlob):null;resolve(this.recordUrl);};});
     recorder.start();
   }
   async finishRecording(){if(this.recorder?.state==='recording')this.recorder.stop();return this.recordingEnded;}
+  retainRecording(){return this.recordBlob?URL.createObjectURL(this.recordBlob):null;}
   releaseMic(){this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.source?.disconnect();this.source=null;this.analyser=null;}
   shutdown(){this.stopNotes();this.stopDrone();this.finishRecording();this.releaseMic();}
 }

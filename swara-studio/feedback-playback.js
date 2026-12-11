@@ -11,11 +11,12 @@ export function linePlaybackSegments(beatCounts,beatSeconds){
   return beatCounts.map(count=>{const duration=count*beatSeconds,segment={start,duration};start+=duration;return segment;});
 }
 
-export function attachFeedbackPlayback(container,{sound,playRequested,playRequestedLine,playAnswer,recording,lineSegments,togetherAnswerDelay=0,onError}){
+export function attachFeedbackPlayback(container,{sound,playRequested,playRequestedLine,playAnswer,recording,recordingsByLine,lineSegments,togetherAnswerDelay=0,onError}){
   const requested=[...container.querySelectorAll('[data-play-requested]')];
   const answers=[...container.querySelectorAll('[data-play-answer]')];
   const together=[...container.querySelectorAll('[data-play-together]')];
-  let active=null,audio=null,source=null,timer=0,generation=0,recordingBuffer=null;
+  let active=null,audio=null,source=null,timer=0,generation=0;
+  const recordingBuffers=new Map();
   const stop=()=>{
     generation++;
     clearTimeout(timer);
@@ -24,15 +25,21 @@ export function attachFeedbackPlayback(container,{sound,playRequested,playReques
     sound.stopNotes();
     if(active){active.textContent=active.dataset.label;active=null;}
   };
-  const decodedRecording=()=>recordingBuffer||(recordingBuffer=fetch(recording).then(response=>response.arrayBuffer()).then(bytes=>sound.ctx.decodeAudioData(bytes)).catch(error=>{recordingBuffer=null;throw error;}));
-  async function play(button,{sequence=null,segment=null,togetherSequence=null,overlap=false}={}){
+  const decodedRecording=url=>{
+    if(!url)throw new Error('The recorded response is unavailable.');
+    if(!recordingBuffers.has(url))recordingBuffers.set(url,fetch(url).then(response=>response.arrayBuffer()).then(bytes=>sound.ctx.decodeAudioData(bytes)).catch(error=>{recordingBuffers.delete(url);throw error;}));
+    return recordingBuffers.get(url);
+  };
+  const lineRecording=line=>recordingsByLine?.[Number(line)]||recording;
+  const lineSegment=line=>recordingsByLine?.[Number(line)]?{start:0}:lineSegments?.[Number(line)];
+  async function play(button,{sequence=null,segment=null,togetherSequence=null,overlap=false,recordingUrl=recording}={}){
     if(active===button){stop();return;}
     stop();active=button;button.dataset.label=button.textContent;button.textContent='Stop';
     const current=generation;
     try{
       if(overlap){
         await sound.unlock();
-        const buffer=recording?await decodedRecording():null;
+        const buffer=recordingUrl?await decodedRecording(recordingUrl):null;
         if(current!==generation)return;
         const startAt=sound.ctx.currentTime+.08;
         const requestedSeconds=sequence(startAt);
@@ -54,7 +61,7 @@ export function attachFeedbackPlayback(container,{sound,playRequested,playReques
         timer=setTimeout(()=>{if(current===generation)stop();},Math.max(0,seconds)*1000+200);
       }else if(segment){
         await sound.unlock();
-        const buffer=await decodedRecording();
+        const buffer=await decodedRecording(recordingUrl);
         if(current!==generation)return;
         const start=Math.max(0,segment.start),duration=Math.min(segment.duration,buffer.duration-start);
         if(duration<=0)throw new Error('The recorded line is unavailable.');
@@ -62,7 +69,8 @@ export function attachFeedbackPlayback(container,{sound,playRequested,playReques
         source.onended=()=>{if(current===generation)stop();};
         source.start(0,start,duration);
       }else{
-        audio=new Audio(recording);
+        if(!recordingUrl)throw new Error('The recorded response is unavailable.');
+        audio=new Audio(recordingUrl);
         audio.onended=()=>{if(current===generation)stop();};
         await audio.play();
       }
@@ -76,11 +84,11 @@ export function attachFeedbackPlayback(container,{sound,playRequested,playReques
   });
   answers.forEach(button=>{
     const line=button.dataset.line;
-    button.onclick=()=>play(button,{sequence:line===undefined?playAnswer||null:null,segment:line===undefined?null:lineSegments?.[Number(line)]});
+    button.onclick=()=>play(button,{sequence:line===undefined?playAnswer||null:null,segment:line===undefined?null:lineSegment(line),recordingUrl:line===undefined?recording:lineRecording(line)});
   });
   together.forEach(button=>{
     const line=button.dataset.line;
-    button.onclick=()=>play(button,{sequence:line===undefined?playRequested:startAt=>playRequestedLine(Number(line),startAt),togetherSequence:line===undefined?playAnswer||null:null,segment:line===undefined?null:lineSegments?.[Number(line)],overlap:true});
+    button.onclick=()=>play(button,{sequence:line===undefined?playRequested:startAt=>playRequestedLine(Number(line),startAt),togetherSequence:line===undefined?playAnswer||null:null,segment:line===undefined?null:lineSegment(line),recordingUrl:line===undefined?recording:lineRecording(line),overlap:true});
   });
   return stop;
 }
