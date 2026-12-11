@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Swara Studio release 2026-12-11 bold octave dots published -->
+<!-- Swara Studio release 2026-12-11 score time and ear-training callouts -->
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,8 +8,8 @@
   <meta name="description" content="Practice Carnatic swaras, develop your ear, and see your singing in real time. A personal music practice studio.">
   <title>Swara Studio — Listen. Sing. Find your pitch.</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261211-5">
-  <script type="module" src="app.js?v=20261211-5"></script>
+  <link rel="stylesheet" href="styles.css?v=20261211-6">
+  <script type="module" src="app.js?v=20261211-6"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to practice</a>
@@ -67,7 +67,7 @@
       <section id="tools-view" class="view" hidden></section>
     </main>
   </div>
-  <dialog id="settings-dialog"><form method="dialog"><div class="dialog-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Practice settings</h2></div><button class="icon-button dialog-close" aria-label="Close settings" value="cancel">✕</button></div><p class="dialog-description">A comfortable starting note makes room for better listening.</p><label for="shruthi-select">Base shruthi <span>Your Sa</span></label><select id="shruthi-select"></select><label for="raga-select">Raga</label><select id="raga-select"></select><p class="field-note">Practice notes and naming choices follow the selected raga. Explore their scales in the Swara library.</p><label for="level-select">Difficulty</label><select id="level-select"><option value="beginner">Beginner · ±35 cents</option><option value="intermediate">Intermediate · ±25 cents</option><option value="advanced">Advanced · ±15 cents</option></select><button id="settings-save" value="save" class="primary-button full-width">Save settings</button></form></dialog>
+  <dialog id="settings-dialog"><form method="dialog"><div class="dialog-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Practice settings</h2></div><button class="icon-button dialog-close" aria-label="Close settings" value="cancel">✕</button></div><p class="dialog-description">A comfortable starting note makes room for better listening.</p><label for="shruthi-select">Base shruthi <span>Your Sa</span></label><select id="shruthi-select"></select><label for="raga-select">Raga</label><select id="raga-select"></select><p class="field-note">Practice notes and naming choices follow the selected raga. Explore their scales in the Swara library.</p><label for="level-select">Difficulty</label><select id="level-select"><option value="beginner">Beginner · ±35 cents</option><option value="intermediate">Intermediate · ±25 cents</option><option value="advanced">Advanced · ±15 cents</option></select><label class="settings-check" for="show-note-callouts"><input id="show-note-callouts" type="checkbox" checked> Show note callouts during practice</label><p class="field-note">Turn this off to hide the target and detected note names. Phrase notation and score feedback stay visible.</p><button id="settings-save" value="save" class="primary-button full-width">Save settings</button></form></dialog>
   <dialog id="help-dialog"><form method="dialog"><div class="dialog-heading"><div><p class="eyebrow">WELCOME TO SWARA STUDIO</p><h2>Make space for a note.</h2></div><button class="icon-button" aria-label="Close guide">✕</button></div><div class="help-steps"><p><strong>01 &nbsp; Settle into your shruthi.</strong>Choose a comfortable base shruthi in Practice settings. You can change your Sa anytime.</p><p><strong>02 &nbsp; Listen, then sing.</strong>Use headphones and a quiet room. Begin practice, allow the microphone, and follow the prompts.</p><p><strong>03 &nbsp; Watch your voice.</strong>The center circle shows whether you are in tune, sharp, or flat. Open Tools, then Sing, for the full pitch graph.</p></div><p class="privacy-note">Your microphone is used for pitch feedback and singing practice when you start them. Recordings and pitch analysis stay in this browser. Progress is saved on this device.</p><button class="primary-button full-width">Let’s practice</button></form></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>

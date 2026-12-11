@@ -89,7 +89,7 @@ export function progressJournalMarkup(entries,ragaNames,noteName,{canSave=false,
       const context=`${entry.tempo?` · ${escapeHtml(entry.tempo)} BPM`:''}${entry.level?` · ${escapeHtml(entry.level)}`:''}`;
       const stored=saved.has(scoreIdentity(entry));
       const action=canSave?`<button class="journal-save" type="button" data-save-score="${escapeHtml(scoreIdentity(entry))}"${stored?' disabled':''}>${stored?'Saved':'Save score'}</button>`:'';
-      return `<li><span class="journal-entry-main"><time datetime="${new Date(entry.time).toISOString()}">${new Date(entry.time).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</time><strong>${entry.score}%</strong>${context}</span>${action}</li>`;
+      return `<li><span class="journal-entry-main"><time datetime="${new Date(entry.time).toISOString()}">${new Date(entry.time).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time><strong>${entry.score}%</strong>${context}</span>${action}</li>`;
     }).join('');
     return `<details class="journal-group"><summary><span class="journal-exercise"><strong>${escapeHtml(last.label)}</strong><small>${escapeHtml(ragaNames[last.raga]||last.raga)} · ${escapeHtml(noteName(last.base))} · ${last.mode}</small></span><span class="journal-trend">${group.length===1?`${last.score}%`:`${first.score}% → ${last.score}%`}<small>${trend} · ${group.length} ${group.length===1?'session':'sessions'}</small></span></summary><ol class="journal-history">${detail}</ol></details>`;
   }).join('')}</div>`;

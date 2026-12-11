@@ -7,7 +7,7 @@ import {createAlankaras} from './alankara.js?v=20261211-5';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261211-1';
 import {createRoundPicker} from './round-picker.js?v=20261206-3';
-import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261206-3';
+import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261211-6';
 import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
 const $=id=>document.getElementById(id);
 const styled=(id,value)=>setOctaveText($(id),value);
@@ -15,7 +15,7 @@ const sound=new SoundEngine();
 const roundPicker=createRoundPicker();
 const defaultRanges=()=>Object.fromEntries([1,2,3].map(step=>[step,{lower:false,upper:false}]));
 const readRanges=value=>Object.fromEntries([1,2,3].map(step=>[step,{lower:value?.[step]?.lower===true,upper:value?.[step]?.upper===true}]));
-const defaults={base:56,raga:DEFAULT_RAGA,level:'beginner',duration:'3',tempo:25,ranges:defaultRanges(),sequential:false};
+const defaults={base:56,raga:DEFAULT_RAGA,level:'beginner',duration:'3',tempo:25,ranges:defaultRanges(),sequential:false,showNoteCallouts:true};
 const HISTORY_KEY='swara-studio-v1';
 const validModes=['sing','name','memory','repeat','next','identify'];
 const progressModes={sing:'Learn',repeat:'Learn',next:'Learn',name:'Identify',identify:'Identify',memory:'Recall'};
@@ -35,7 +35,7 @@ function compactPracticeResult(entry,now=Date.now()){
 let settings={...defaults,ranges:defaultRanges()},history=[],historyNeedsCompaction=false;
 try{
   const stored=JSON.parse(localStorage.getItem(HISTORY_KEY)||'{}'),s=stored.settings||{};
-  settings={base:SHRUTHIS.includes(s.base)?s.base:56,raga:RAGAS[s.raga]?.notes?s.raga:DEFAULT_RAGA,level:['beginner','intermediate','advanced'].includes(s.level)?s.level:'beginner',duration:['3','5','10'].includes(s.duration)?s.duration:defaults.duration,tempo:Number.isInteger(s.tempo)&&s.tempo>=25&&s.tempo<=300?s.tempo:defaults.tempo,ranges:readRanges(s.ranges),sequential:s.sequential===true};
+  settings={base:SHRUTHIS.includes(s.base)?s.base:56,raga:RAGAS[s.raga]?.notes?s.raga:DEFAULT_RAGA,level:['beginner','intermediate','advanced'].includes(s.level)?s.level:'beginner',duration:['3','5','10'].includes(s.duration)?s.duration:defaults.duration,tempo:Number.isInteger(s.tempo)&&s.tempo>=25&&s.tempo<=300?s.tempo:defaults.tempo,ranges:readRanges(s.ranges),sequential:s.sequential===true,showNoteCallouts:s.showNoteCallouts!==false};
   if(Array.isArray(stored.history)){
     history=stored.history.map(entry=>compactPracticeResult(entry)).filter(Boolean);
     historyNeedsCompaction=JSON.stringify(history)!==JSON.stringify(stored.history);
@@ -63,6 +63,7 @@ const singButtonLabel=()=>{
   return `I will play Sa you sing ${phrase}`;
 };
 function save(){history=history.filter(entry=>entry.time>=Date.now()-SCORE_WINDOW_MS);try{localStorage.setItem(HISTORY_KEY,JSON.stringify({settings,history}));historyNeedsCompaction=false;}catch{toast('Device storage is unavailable. This session will remain open, but progress may not be saved.');}}
+function applyCalloutPreference(){document.body.classList.toggle('hide-note-callouts',!settings.showNoteCallouts);}
 let toastTimer;
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,5500);}
 function beatSeconds(){return 60/settings.tempo;}
@@ -97,6 +98,7 @@ function updateConfig(){
   $('raga-select').innerHTML=ragaOptions(settings.raga);
   $('level-tag').textContent=settings.level[0].toUpperCase()+settings.level.slice(1);
   for(const[id,value]of Object.entries({'shruthi-select':settings.base,'raga-select':settings.raga,'level-select':settings.level,'practice-tempo':settings.tempo}))$(id).value=String(value);
+  $('show-note-callouts').checked=settings.showNoteCallouts;
   updateDaily();
 }
 function setSelection({base,raga}){
@@ -205,7 +207,7 @@ async function playReferences(indices,signal,conceal=false){
         styled('target-western',noteReadout(index));
       }
       sound.reference(settings.base+SWARAS[index].offset,duration,SWARAS[index].variant);
-      const label=conceal?`Listen to swara ${n+1} of ${indices.length}.`:`Listen to ${swaraLabel(index)}.`;
+      const label=conceal||!settings.showNoteCallouts?`Listen to swara ${n+1} of ${indices.length}.`:`Listen to ${swaraLabel(index)}.`;
       await countDown(duration,label,signal);
     }
   }finally{
@@ -250,7 +252,7 @@ async function begin(){
       styled('target-name',swaraLabel(targets[0]));
       styled('target-western','');
     }
-    setPhase('recording',`Sing ${swaraLabel(responseTargets[0])}.`);$('note-kicker').textContent=isMemory()?'SING FROM MEMORY':'YOUR TURN TO SING';
+    setPhase('recording',settings.showNoteCallouts?`Sing ${swaraLabel(responseTargets[0])}.`:isMemory()?'Sing from memory.':'Sing the note you heard.');$('note-kicker').textContent=isMemory()?'SING FROM MEMORY':'YOUR TURN TO SING';
     if(isMemory())sound.scheduleClickTrack(sound.ctx.currentTime,beatSeconds(),responseTargets.length,0);
     sound.startRecording();recordStart=performance.now();
     captureFrame();await wait(totalSeconds*1000,signal);cancelAnimationFrame(animation);animation=0;
@@ -270,7 +272,7 @@ function captureFrame(){
     samples.push({t,hz:frequency||null,index:responseTargets[current]});
   }
   styled('target-name',swaraLabel(responseTargets[current]));styled('target-western',isMemory()?'':noteReadout(responseTargets[current]));
-  styled('phase-label',`Sing ${swaraLabel(responseTargets[current])}${responseTargets.length>1?` · note ${current+1} of ${responseTargets.length}`:''}.`);$('phase-time').textContent=`${Math.max(0,Math.ceil(totalSeconds-t))}s`;
+  styled('phase-label',settings.showNoteCallouts?`Sing ${swaraLabel(responseTargets[current])}${responseTargets.length>1?` · note ${current+1} of ${responseTargets.length}`:''}.`:`Sing${responseTargets.length>1?` · note ${current+1} of ${responseTargets.length}`:''}.`);$('phase-time').textContent=`${Math.max(0,Math.ceil(totalSeconds-t))}s`;
   [...$('sequence').children].forEach((el,i)=>el.classList.toggle('current',current===i));animation=requestAnimationFrame(captureFrame);
 }
 function cancelExercise(){
@@ -430,7 +432,7 @@ document.querySelectorAll('#octave-options input').forEach(input=>input.addEvent
   cancelExercise();attempt=1;roundPicker.clear();renderExercise();save();
   if(mode==='sing')begin();
 }));
-$('settings-dialog').querySelector('form').addEventListener('submit',event=>{if(event.submitter?.value!=='save')return;settings.level=$('level-select').value;setSelection({base:Number($('shruthi-select').value),raga:$('raga-select').value});toast('Your practice settings are saved.');});
+$('settings-dialog').querySelector('form').addEventListener('submit',event=>{if(event.submitter?.value!=='save')return;const base=Number($('shruthi-select').value),raga=$('raga-select').value;settings.level=$('level-select').value;settings.showNoteCallouts=$('show-note-callouts').checked;applyCalloutPreference();if(base!==settings.base||raga!==settings.raga)setSelection({base,raga});else{updateConfig();save();}toast('Your practice settings are saved.');});
 $('help-open').onclick=()=>$('help-dialog').showModal();
 $('drone-toggle').onclick=async()=>{const button=$('drone-toggle'),next=!drone;button.disabled=true;try{await sound.toggleDrone(settings.base,next);drone=next;updateDroneButton();}catch{drone=false;updateDroneButton();toast('Audio could not start. Try again.');}finally{button.disabled=false;}};
 $('answer-options').onclick=e=>{const b=e.target.closest('[data-answer]');if(b)answer(Number(b.dataset.answer));};
@@ -451,6 +453,6 @@ tools=createTools({sound,getSettings:()=>settings,getNotes:()=>RAGA_NOTES,onSele
 session=createPracticeSession({sound,getSettings:()=>settings,onSelection:setSelection});
 sarali=createSaraliVarasai({sound,getSettings:()=>settings,onSelection:setSelection});
 alankara=createAlankaras({sound,getSettings:()=>settings,onSelection:setSelection});
-updateConfig();updateDroneButton();syncPath();renderExercise();highlightOctaveDots(document.body);
+applyCalloutPreference();updateConfig();updateDroneButton();syncPath();renderExercise();highlightOctaveDots(document.body);
 if(historyNeedsCompaction)save();
 readScoreJournal();
