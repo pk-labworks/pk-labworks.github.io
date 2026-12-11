@@ -1,7 +1,7 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraDisplay,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261211-9';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261211-5';
 import {createTools} from './tools.js?v=20261211-5';
-import {createPracticeSession} from './session.js?v=20261211-9';
+import {createPracticeSession} from './session.js?v=20261211-10';
 import {createSaraliVarasai} from './sarali.js?v=20261211-9';
 import {createAlankaras} from './alankara.js?v=20261211-9';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261211-2';

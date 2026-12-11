@@ -585,7 +585,6 @@ body.hide-note-callouts :is(#session-view,#sarali-view,#alankara-view) .line-liv
 /* Learn keeps pitch feedback for scoring, then reveals it in the result. */
 .practice-layout:not(.memory-mode) .recall-fill,
 .practice-layout:not(.memory-mode) .pitch-feedback-state,
-#session-view.learn-mode .line-live-readout .pitch-feedback-circle,
 #sarali-view.learn-mode .line-live-readout .pitch-feedback-circle,
 #alankara-view.learn-mode .line-live-readout .pitch-feedback-circle{display:none}
 
