@@ -1,7 +1,7 @@
-import {RAGAS,PITCH_POSITION_LABELS,midiHz,noteName,median} from './music.js?v=20261204-1';
-import {LIVE_SWARAS,LIVE_WINDOW_MS,LIVE_GRAPH_FRAME_MS,detectLivePitch,livePitchReading,drawLiveTrace} from './swara-live-core.js?v=20261121-1';
-import {selectionFields,SHRUTHIS} from './selection.js?v=20261204-1';
-import {pitchCircleMarkup,resetPitchCircle,updatePitchCircle} from './pitch-circle.js?v=20261125-1';
+import {RAGAS,PITCH_POSITION_LABELS,midiHz,noteName,median,swaraDisplay,octaveLabel} from './music.js?v=20261211-2';
+import {LIVE_SWARAS,LIVE_WINDOW_MS,LIVE_GRAPH_FRAME_MS,detectLivePitch,livePitchReading,drawLiveTrace} from './swara-live-core.js?v=20261211-2';
+import {selectionFields,SHRUTHIS} from './selection.js?v=20261211-2';
+import {pitchCircleMarkup,resetPitchCircle,updatePitchCircle} from './pitch-circle.js?v=20261211-2';
 
 const FIND_SECONDS=5;
 export function suggestBaseShruthi(frequencies){
@@ -24,15 +24,14 @@ export function createTools({sound,getSettings,getNotes,onSelection}){
   const position=offset=>((offset%12)+12)%12;
   const ragaNote=offset=>(mode==='see'?(RAGAS[singRaga]?.notes||[]):getNotes()).find(note=>note.offset===position(offset));
   const label=offset=>{
-    if(offset===12)return 'Upper Sa';
     const note=ragaNote(offset);
-    return note?note.name+note.variant.slice(1):PITCH_POSITION_LABELS[position(offset)];
+    return note?octaveLabel(swaraDisplay(note),offset):octaveLabel(PITCH_POSITION_LABELS[position(offset)],offset);
   };
   const register=offset=>offset<0?'Lower octave':offset>=12?'Higher octave':'Middle octave';
   const toolHeading=()=>`<div class="tool-current-settings">${selectionFields('tool',{...getSettings(),raga:mode==='see'?singRaga:getSettings().raga},{includeNone:mode==='see'})}</div>`;
   const detail=offset=>{
     const midi=getSettings().base+offset;
-    const name=offset===12?'Upper Sa':ragaNote(offset)?.name||PITCH_POSITION_LABELS[position(offset)];
+    const name=label(offset);
     return `<div class="tool-detail"><span class="label">SELECTED PITCH</span><strong>${name}</strong><span>${label(offset)} · ${register(offset)} · ${noteName(midi)} · ${midiHz(midi).toFixed(2)} Hz</span></div>`;
   };
   function stop(){
@@ -56,7 +55,7 @@ export function createTools({sound,getSettings,getNotes,onSelection}){
   function liveView(){
     const scale=LIVE_SWARAS.map(([name,description],index)=>`<div class="swara-live-scale-item${ragaNote(index)?' in-raga':''}" data-scale-index="${index}"><strong>${name}</strong><small>${description.split(' / ')[1]}</small></div>`).join('');
     const state=micPending?'Connecting to microphone…':micError||'';
-    return `<div class="tool-surface swara-live-tool"><div class="tool-surface-heading">${toolHeading()}</div><p class="tool-live-instruction">Press Start, then just start singing and see where your notes land.</p><div class="live-toolbar"><button class="primary-button" id="tool-mic" aria-pressed="${micPending||listening}" aria-label="${micPending?'Cancel microphone request':listening?'Stop pitch detection':'Start pitch detection'}">${micPending?'Cancel':listening?'Stop':'Start'}</button><span id="tool-mic-status" role="status">${state}</span></div><section class="swara-live-readout" aria-label="Current sung pitch"><div class="swara-live-note-row"><div><strong id="tool-live-note" aria-live="polite">—</strong><span id="tool-live-name">Your note will appear here</span></div><div class="swara-live-western"><strong id="tool-live-western">—</strong><span id="tool-live-hz">— Hz</span></div></div>${pitchCircleMarkup('tool')}<p id="tool-live-cents">Sing to see your tuning</p></section><section class="swara-live-trace"><div class="swara-live-section-heading"><h3>Last 2 seconds</h3><button class="secondary-button" id="tool-clear-trace" type="button">Clear graph</button></div><canvas id="tool-live-trace" role="img" aria-label="Live pitch trace over the last two seconds, from Sa to Upper Sa, scrolling under a fixed now marker"></canvas><p>Notes outside this octave appear in the readout above.</p></section><section class="swara-live-scale-section"><h3>Swaras around your Sa</h3><div class="swara-live-scale-grid">${scale}</div></section><p class="tool-caption">Microphone audio stays on this device.</p></div>`;
+    return `<div class="tool-surface swara-live-tool"><div class="tool-surface-heading">${toolHeading()}</div><p class="tool-live-instruction">Press Start, then just start singing and see where your notes land.</p><div class="live-toolbar"><button class="primary-button" id="tool-mic" aria-pressed="${micPending||listening}" aria-label="${micPending?'Cancel microphone request':listening?'Stop pitch detection':'Start pitch detection'}">${micPending?'Cancel':listening?'Stop':'Start'}</button><span id="tool-mic-status" role="status">${state}</span></div><section class="swara-live-readout" aria-label="Current sung pitch"><div class="swara-live-note-row"><div><strong id="tool-live-note" aria-live="polite">—</strong><span id="tool-live-name">Your note will appear here</span></div><div class="swara-live-western"><strong id="tool-live-western">—</strong><span id="tool-live-hz">— Hz</span></div></div>${pitchCircleMarkup('tool')}<p id="tool-live-cents">Sing to see your tuning</p></section><section class="swara-live-trace"><div class="swara-live-section-heading"><h3>Last 2 seconds</h3><button class="secondary-button" id="tool-clear-trace" type="button">Clear graph</button></div><canvas id="tool-live-trace" role="img" aria-label="Live pitch trace over the last two seconds, from Sa to Ṡa, scrolling under a fixed now marker"></canvas><p>Notes outside this octave appear in the readout above.</p></section><section class="swara-live-scale-section"><h3>Swaras around your Sa</h3><div class="swara-live-scale-grid">${scale}</div></section><p class="tool-caption">Microphone audio stays on this device.</p></div>`;
   }
   function findView(){
     const status=findPending?'Connecting to microphone…':finding?'Sing “aaa” comfortably.':findError;
@@ -89,7 +88,7 @@ export function createTools({sound,getSettings,getNotes,onSelection}){
     liveHistory=liveHistory.filter(point=>point.time>=now-LIVE_WINDOW_MS);
     drawLiveTrace(host.querySelector('#tool-live-trace'),liveHistory,getSettings().base,now,{
       inRaga:offset=>singRaga!=='none'&&(offset===12||!!ragaNote(offset)),
-      labelAt:offset=>offset===12?'Upper Sa':LIVE_SWARAS[offset][0]
+      labelAt:offset=>offset===12?'Ṡa':LIVE_SWARAS[offset][0]
     });
   }
   function followVoice(now){
@@ -179,11 +178,11 @@ export function createTools({sound,getSettings,getNotes,onSelection}){
       if(!black)whites++;
       const inRaga=offset===12||!!ragaNote(offset);
       const keyLabel=label(offset),midi=base+offset;
-      return `<button type="button" class="piano-key ${black?'black':'white'}${inRaga?' in-raga':''}${selectedOffset===offset?' selected':''}${playingOffset===offset?' playing':''}" data-key="${offset}" style="left:${left}px" aria-label="Play ${offset===12?'Upper Sa':keyLabel} in the ${register(offset).toLowerCase()}, ${noteName(midi)}, ${midiHz(midi).toFixed(2)} hertz" aria-pressed="${playingOffset===offset}" title="${register(offset)} · ${keyLabel} · ${noteName(midi)}"><span>${offset===12?'Upper Sa':keyLabel}</span></button>`;
+      return `<button type="button" class="piano-key ${black?'black':'white'}${inRaga?' in-raga':''}${selectedOffset===offset?' selected':''}${playingOffset===offset?' playing':''}" data-key="${offset}" style="left:${left}px" aria-label="Play ${keyLabel} in the ${register(offset).toLowerCase()}, ${noteName(midi)}, ${midiHz(midi).toFixed(2)} hertz" aria-pressed="${playingOffset===offset}" title="${register(offset)} · ${keyLabel} · ${noteName(midi)}"><span>${keyLabel}</span></button>`;
     }).join('');
     const width=lead+whites*whiteWidth+trail;
-    const rangeLabels=[['Lower Pa → Sa',-5,0],['Sa → Upper Sa',0,12],['Upper Sa → Pa',12,19]].map(([name,start,end])=>`<span style="left:${(centers.get(start)+centers.get(end))/2}px">${name}</span>`).join('');
-    return `<div class="tool-surface"><div class="tool-surface-heading">${toolHeading()}</div><div class="piano-scroll" role="group" aria-label="Piano from lower Pa through middle Sa to higher Pa"><div class="piano-registers" style="width:${width}px">${rangeLabels}</div><div class="piano" style="width:${width}px">${keys}</div></div><div class="piano-footer">${detail(selectedOffset)}<button class="secondary-button" id="tool-stop" ${playingOffset===null?'disabled':''}>Stop playing ■</button></div><p class="tool-caption">All twelve pitch positions are playable. Green keys belong to ${RAGAS[getSettings().raga].name}; your Sa is ${noteName(base)}. Playback time follows Practice settings.</p></div>`;
+    const rangeLabels=[['P̣a → Sa',-5,0],['Sa → Ṡa',0,12],['Ṡa → Ṗa',12,19]].map(([name,start,end])=>`<span style="left:${(centers.get(start)+centers.get(end))/2}px">${name}</span>`).join('');
+    return `<div class="tool-surface"><div class="tool-surface-heading">${toolHeading()}</div><div class="piano-scroll" role="group" aria-label="Piano from P̣a through Sa to Ṗa"><div class="piano-registers" style="width:${width}px">${rangeLabels}</div><div class="piano" style="width:${width}px">${keys}</div></div><div class="piano-footer">${detail(selectedOffset)}<button class="secondary-button" id="tool-stop" ${playingOffset===null?'disabled':''}>Stop playing ■</button></div><p class="tool-caption">All twelve pitch positions are playable. Green keys belong to ${RAGAS[getSettings().raga].name}; your Sa is ${noteName(base)}. Playback time follows Practice settings.</p></div>`;
   }
   function render(){
     const finding=mode==='find';

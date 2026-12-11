@@ -4,7 +4,7 @@ const NOTE_TYPES={
   M1:{name:'Ma',variant:'M₁',offset:5},M2:{name:'Ma',variant:'M₂',offset:6},P:{name:'Pa',variant:'P',offset:7},
   D1:{name:'Da',variant:'D₁',offset:8},D2:{name:'Da',variant:'D₂',offset:9},D3:{name:'Da',variant:'D₃',offset:10},
   N1:{name:'Ni',variant:'N₁',offset:9},N2:{name:'Ni',variant:'N₂',offset:10},N3:{name:'Ni',variant:'N₃',offset:11},
-  upperSa:{name:'Upper Sa',variant:'Ṡ',offset:12}
+  upperSa:{name:'Sa',variant:'Ṡ',offset:12}
 };
 const MELAKARTA_SOURCE='https://karnatik.com/melakarta.pdf';
 const JANYA_SOURCE='https://www.aarabhi-music-school.org/app/download/6878386404/IndianMelodies.pdf';
@@ -71,21 +71,31 @@ const catalog=[...melakartas,...janyas];
 export const RAGA_LIST=[...featuredIds.map(id=>catalog.find(raga=>raga.id===id)),...catalog.filter(raga=>!featuredIds.includes(raga.id))];
 export const RAGAS=Object.fromEntries(RAGA_LIST.map(raga=>[raga.id,raga]));
 export const DEFAULT_RAGA='mayamalavagowla';
+export function swaraDisplay(note,{short=false}={}){
+  const dots=note.offset>=24?'\u0308':note.offset>=12?'\u0307':note.offset<0?'\u0323':'';
+  const suffix=note.variant.slice(1).replace(/[\u0307\u0308\u0323]/g,'');
+  const name=short?note.variant[0]:note.name;
+  return `${name[0]}${dots}${name.slice(1)}${suffix}`;
+}
+export function octaveLabel(label,offset){
+  const dots=offset>=24?'\u0308':offset>=12?'\u0307':offset<0?'\u0323':'';
+  return `${label[0]}${dots}${label.slice(1)}`;
+}
 export function practiceSwaras(raga){
   const middleAndUpperSa=raga.notes.map(note=>({...note,register:note.offset===12?'upper':'middle'}));
   const lower=raga.notes.filter(note=>note.offset<12&&'PDN'.includes(note.variant[0]))
-    .map(note=>({...note,name:`Lower ${note.name}`,offset:note.offset-12,register:'lower'}));
+    .map(note=>({...note,offset:note.offset-12,register:'lower'}));
   const upper=raga.notes.filter(note=>note.offset<12&&'RGMP'.includes(note.variant[0]))
-    .map(note=>({...note,name:`Upper ${note.name}`,offset:note.offset+12,register:'upper'}));
+    .map(note=>({...note,offset:note.offset+12,register:'upper'}));
   return [...middleAndUpperSa,...lower,...upper];
 }
 export function phraseSwaras(raga){
   const lower=raga.notes.filter(note=>note.offset<12)
-    .map(note=>({...note,name:`Lower ${note.name}`,offset:note.offset-12,register:'lower'}));
+    .map(note=>({...note,offset:note.offset-12,register:'lower'}));
   const middle=raga.notes.map(note=>({...note,register:note.offset===12?'upper':'middle'}));
   const upper=raga.notes.filter(note=>note.offset>0&&note.offset<12)
-    .map(note=>({...note,name:`Upper ${note.name}`,offset:note.offset+12,register:'upper'}));
-  return [...lower,...middle,...upper,{...raga.notes[0],name:'Higher Sa',offset:24,register:'upper'}];
+    .map(note=>({...note,offset:note.offset+12,register:'upper'}));
+  return [...lower,...middle,...upper,{...raga.notes[0],offset:24,register:'upper'}];
 }
 export const PITCH_POSITION_LABELS=['Sa','R₁','R₂/G₁','R₃/G₂','G₃','M₁','M₂','Pa','D₁','D₂/N₁','D₃/N₂','N₃'];
 export const midiHz = midi => 440 * 2 ** ((midi-69)/12);

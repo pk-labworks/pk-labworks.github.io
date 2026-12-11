@@ -1,10 +1,10 @@
-import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261204-1';
-import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
-import {createTools} from './tools.js?v=20261204-1';
-import {createPracticeSession} from './session.js?v=20261211-1';
-import {createSaraliVarasai} from './sarali.js?v=20261211-1';
-import {createAlankaras} from './alankara.js?v=20261211-1';
-import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261204-1';
+import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraDisplay,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261211-2';
+import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261211-2';
+import {createTools} from './tools.js?v=20261211-2';
+import {createPracticeSession} from './session.js?v=20261211-2';
+import {createSaraliVarasai} from './sarali.js?v=20261211-2';
+import {createAlankaras} from './alankara.js?v=20261211-2';
+import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261211-1';
 import {createRoundPicker} from './round-picker.js?v=20261206-3';
 import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261206-3';
@@ -54,9 +54,9 @@ const senseOrder=()=>`Base Sa → ${senseCount()}`;
 const busy=()=>!['idle','result'].includes(phase);
 const tolerance=()=>({beginner:35,intermediate:25,advanced:15})[settings.level];
 const noteReadout=index=>`${swaraLabel(index)} · ${noteName(settings.base+SWARAS[index].offset)} · ${swaraHz(settings.base,index).toFixed(2)} Hz`;
-const swaraLabel=index=>SWARAS[index].offset===12?'Upper Sa':SWARAS[index].name+SWARAS[index].variant.slice(1);
+const swaraLabel=index=>swaraDisplay(SWARAS[index]);
 const singButtonLabel=()=>{
-  const names=targets.map(index=>SWARAS[index].name);
+  const names=targets.map(swaraLabel);
   const phrase=names.length<3?names.join(' and '):`${names.slice(0,-1).join(', ')} and ${names.at(-1)}`;
   return `I will play Sa you sing ${phrase}`;
 };
@@ -132,11 +132,11 @@ function renderExercise(newSequence=true){
   else $('exercise-title').after($('feedback'));
   document.querySelector('.practice-layout').classList.toggle('listening-only',concealed);
   document.querySelector('.practice-layout').classList.toggle('memory-mode',isMemory());
-  $('target-name').textContent=concealed?'?':SWARAS[reference[0]].name;
+  $('target-name').textContent=concealed?'?':swaraLabel(reference[0]);
   $('note-kicker').textContent=concealed?'HEAR SA FIRST':isMemory()?'FROM MEMORY':'YOUR REFERENCE';
   $('target-western').textContent=concealed?senseOrder():isMemory()?'':noteReadout(reference[0]);
   $('sequence').hidden=responseTargets.length===1&&!concealed;
-  $('sequence').innerHTML=responseTargets.map(i=>`<span>${concealed?'?':SWARAS[i].name}</span>`).join('');
+  $('sequence').innerHTML=responseTargets.map(i=>`<span>${concealed?'?':swaraLabel(i)}</span>`).join('');
   $('duration-caption').textContent=`Round ${roundStatus.round} · ${roundStatus.covered}/${roundStatus.total} swaras chosen · ${step===1&&settings.sequential?'Low to high · ':''}Sa + ${count} ${count===1?'swara':'swaras'} · ${settings.tempo} BPM`;
   $('exercise-panel').classList.remove('show-result','memory-result');$('answer-options').hidden=true;$('feedback').hidden=true;answers=[];setPhase('idle',idlePrompt());resetPitchFill();
 }
@@ -198,11 +198,11 @@ async function playReferences(indices,signal,conceal=false){
       throwIfAborted(signal);
       const index=indices[n];
       if(!conceal){
-        $('target-name').textContent=SWARAS[index].name;
+        $('target-name').textContent=swaraLabel(index);
         $('target-western').textContent=noteReadout(index);
       }
       sound.reference(settings.base+SWARAS[index].offset,duration,SWARAS[index].variant);
-      const label=conceal?`Listen to swara ${n+1} of ${indices.length}.`:`Listen to ${SWARAS[index].name}.`;
+      const label=conceal?`Listen to swara ${n+1} of ${indices.length}.`:`Listen to ${swaraLabel(index)}.`;
       await countDown(duration,label,signal);
     }
   }finally{
@@ -244,10 +244,10 @@ async function begin(){
       $('note-kicker').textContent='BASE SA';
       await playReferences([0],signal);
       throwIfAborted(signal);
-      $('target-name').textContent=SWARAS[targets[0]].name;
+      $('target-name').textContent=swaraLabel(targets[0]);
       $('target-western').textContent='';
     }
-    setPhase('recording',`Sing ${SWARAS[responseTargets[0]].name}.`);$('note-kicker').textContent=isMemory()?'SING FROM MEMORY':'YOUR TURN TO SING';
+    setPhase('recording',`Sing ${swaraLabel(responseTargets[0])}.`);$('note-kicker').textContent=isMemory()?'SING FROM MEMORY':'YOUR TURN TO SING';
     if(isMemory())sound.scheduleClickTrack(sound.ctx.currentTime,beatSeconds(),responseTargets.length,0);
     sound.startRecording();recordStart=performance.now();
     captureFrame();await wait(totalSeconds*1000,signal);cancelAnimationFrame(animation);animation=0;
@@ -266,14 +266,14 @@ function captureFrame(){
     if(frequency)advancePitchFill(sampleMs,frequency,responseTargets[current]);
     samples.push({t,hz:frequency||null,index:responseTargets[current]});
   }
-  $('target-name').textContent=SWARAS[responseTargets[current]].name;$('target-western').textContent=isMemory()?'':noteReadout(responseTargets[current]);
-  $('phase-label').textContent=`Sing ${SWARAS[responseTargets[current]].name}${responseTargets.length>1?` · note ${current+1} of ${responseTargets.length}`:''}.`;$('phase-time').textContent=`${Math.max(0,Math.ceil(totalSeconds-t))}s`;
+  $('target-name').textContent=swaraLabel(responseTargets[current]);$('target-western').textContent=isMemory()?'':noteReadout(responseTargets[current]);
+  $('phase-label').textContent=`Sing ${swaraLabel(responseTargets[current])}${responseTargets.length>1?` · note ${current+1} of ${responseTargets.length}`:''}.`;$('phase-time').textContent=`${Math.max(0,Math.ceil(totalSeconds-t))}s`;
   [...$('sequence').children].forEach((el,i)=>el.classList.toggle('current',current===i));animation=requestAnimationFrame(captureFrame);
 }
 function cancelExercise(){
   controller?.abort();stopComparison();cancelAnimationFrame(animation);sound.stopNotes();sound.finishRecording();sound.releaseMic();previewing=false;
   $('note-kicker').textContent=isIdentification()?'HEAR SA FIRST':isMemory()?'FROM MEMORY':'YOUR REFERENCE';
-  $('target-name').textContent=isIdentification()?'?':SWARAS[targets[0]].name;
+  $('target-name').textContent=isIdentification()?'?':swaraLabel(targets[0]);
   $('target-western').textContent=isIdentification()?senseOrder():isMemory()?'':noteReadout(targets[0]);
   setPhase('idle',idlePrompt());$('answer-options').hidden=true;resetPitchFill();
 }
@@ -284,7 +284,7 @@ function answer(index){
 }
 function updateAnswerEntry(){
   if(!isIdentification())return;
-  [...$('sequence').children].forEach((el,i)=>{el.textContent=answers[i]===undefined?'?':SWARAS[answers[i]].name;el.classList.toggle('chosen',answers[i]!==undefined);});
+  [...$('sequence').children].forEach((el,i)=>{el.textContent=answers[i]===undefined?'?':swaraLabel(answers[i]);el.classList.toggle('chosen',answers[i]!==undefined);});
   $('answer-undo').disabled=answers.length===0;
   $('answer-clear').disabled=answers.length===0;
   $('answer-submit').disabled=answers.length!==targets.length;
@@ -296,8 +296,8 @@ function submitAnswer(){
     const correct=answers[n]===target;
     return {index:target,accuracy:correct?100:0,pass:correct,cents:null,stability:null,detected:true};
   });
-  $('target-name').textContent=targets.length===1?SWARAS[targets[0]].name:'✓';
-  $('target-western').textContent=targets.map(i=>SWARAS[i].name).join(' · ');
+  $('target-name').textContent=targets.length===1?swaraLabel(targets[0]):'✓';
+  $('target-western').textContent=targets.map(swaraLabel).join(' · ');
   const average=Math.round(details.reduce((sum,n)=>sum+n.accuracy,0)/details.length);
   finishResult({accuracy:details.every(n=>n.pass)?average:Math.min(average,59),pass:details.every(n=>n.pass),voiced:true,details,identification:true,answers:[...answers]});
 }
@@ -308,14 +308,14 @@ function finishResult(result,recording=null){
   let heading=result.pass?'That’s the sound. Keep it with you.':!result.voiced?'Let’s find your voice.':isMemory()?'A small adjustment. Try again.':'A small adjustment. Another listen.';
   let body='';
   if(result.identification){
-    const names=targets.map(i=>SWARAS[i].name).join(' · ');
-    const heard=result.answers.map(i=>SWARAS[i].name).join(' · ');
+    const names=targets.map(swaraLabel).join(' · ');
+    const heard=result.answers.map(swaraLabel).join(' · ');
     heading=result.pass?'Your ear found it.':'Listen to the sequence once more.';
     body=result.pass?`You named ${names} in the right order.`:`The sequence was ${names}. You named ${heard}. Replay it, then try again.`;
   }
   else if(!result.voiced)body=`We didn’t hear enough of a steady note to evaluate. Move a little closer to your microphone and sing a comfortable, sustained vowel.${isMemory()?' Try the named swara again.':' Play the swara again if you need a reminder.'}`;
-  else if(result.pass)body=isMemory()?`You found ${targets.map(i=>SWARAS[i].name).join(' · ')} after hearing base Sa. Keep that sound in mind for the next exercise.`:'You sang the full sequence, starting with Sa. Keep listening for a smooth transition to each note.';
-  else{const d=result.details.find(d=>!d.pass);const note=SWARAS[d.index].name;if(!d.detected)body=`We didn’t hear a sustained ${note} in its response window. Follow the note cue and hold each swara until the next prompt.`;else if(Math.abs(d.cents)>700)body=`Your ${note} landed in a different register from the target. ${isMemory()?'Recall its pitch':'Listen to the octave'}, then try again. Choose a more comfortable base shruthi if needed.`;else if(Math.abs(d.cents)>tolerance())body=`Your ${note} was about ${Math.abs(Math.round(d.cents))} cents ${d.cents>0?'high':'low'}. ${d.cents>0?'Ease down':'Lift gently'} toward the target, then hold it steady.`;else if(d.coverage<.6)body=`You found ${note}, but did not hold it through the beat. Keep the sound going until the next note.`;else body=`You found ${note}, but it drifted during the hold. ${isMemory()?'Try again':'Listen again'}, keep your breath relaxed, and aim for a steadier line.`;if(attempt>=3)body+=' You’ve given this note three tries. Take a breath or move to a different note.';}
+  else if(result.pass)body=isMemory()?`You found ${targets.map(swaraLabel).join(' · ')} after hearing base Sa. Keep that sound in mind for the next exercise.`:'You sang the full sequence, starting with Sa. Keep listening for a smooth transition to each note.';
+  else{const d=result.details.find(d=>!d.pass);const note=swaraLabel(d.index);if(!d.detected)body=`We didn’t hear a sustained ${note} in its response window. Follow the note cue and hold each swara until the next prompt.`;else if(Math.abs(d.cents)>700)body=`Your ${note} landed in a different register from the target. ${isMemory()?'Recall its pitch':'Listen to the octave'}, then try again. Choose a more comfortable base shruthi if needed.`;else if(Math.abs(d.cents)>tolerance())body=`Your ${note} was about ${Math.abs(Math.round(d.cents))} cents ${d.cents>0?'high':'low'}. ${d.cents>0?'Ease down':'Lift gently'} toward the target, then hold it steady.`;else if(d.coverage<.6)body=`You found ${note}, but did not hold it through the beat. Keep the sound going until the next note.`;else body=`You found ${note}, but it drifted during the hold. ${isMemory()?'Try again':'Listen again'}, keep your breath relaxed, and aim for a steadier line.`;if(attempt>=3)body+=' You’ve given this note three tries. Take a breath or move to a different note.';}
   const recallMarkup=isMemory()?`<div class="recall-heard"><h4>Hear the ${targets.length===1?'note':'notes'}</h4>${result.details.map((detail,position)=>{
     const label=swaraLabel(detail.index);
     const missed=!detail.pass&&detail.detected&&Number.isFinite(detail.cents);
@@ -326,7 +326,7 @@ function finishResult(result,recording=null){
   const playback=isIdentification()?playbackButtons('Play your choices'):isMemory()?playbackButtons('Play what you sang',!!recording):'';
   const weakNotes=result.details.map((detail,position)=>({detail,position})).filter(({detail})=>detail.accuracy<60);
   const weakMarkup=!result.identification&&weakNotes.length?`<p>Below 60%: ${weakNotes.map(({detail,position})=>`${responseTargets.length>1?`note ${position+1} `:''}${swaraLabel(detail.index)} (${detail.accuracy}%)`).join(', ')}.</p>`:'';
-  $('exercise-panel').classList.add('show-result');$('exercise-panel').classList.toggle('memory-result',isMemory());$('feedback').hidden=false;$('feedback').innerHTML=`<h3>${heading}</h3><p>${body}</p>${weakMarkup}${result.identification?`<div class="feedback-stat">Score: ${result.accuracy}%</div>`:`<div class="feedback-stat">Phrase score: ${result.accuracy}% · each swara needs at least 60%${!result.voiced?' · No reliable voice detected':''}</div>`}${entry?'<button class="secondary-button score-save-button" id="save-result-score">Save score</button>':''}${playback}<div class="result-notes">${result.details.map(d=>`<span>${SWARAS[d.index].name} · ${d.detected?d.accuracy+'%':'not heard'}${d.stability!==null&&d.stability!==undefined?' · '+Math.round(d.stability)+'¢ variation':''}</span>`).join('')}</div>${recallMarkup}<div class="feedback-actions"><button class="primary-button" id="next-exercise">Next exercise</button><button class="secondary-button" id="retry-exercise">${isMemory()?'Try again':'Listen & retry'}</button></div>`;
+    $('exercise-panel').classList.add('show-result');$('exercise-panel').classList.toggle('memory-result',isMemory());$('feedback').hidden=false;$('feedback').innerHTML=`<h3>${heading}</h3><p>${body}</p>${weakMarkup}${result.identification?`<div class="feedback-stat">Score: ${result.accuracy}%</div>`:`<div class="feedback-stat">Phrase score: ${result.accuracy}% · each swara needs at least 60%${!result.voiced?' · No reliable voice detected':''}</div>`}${entry?'<button class="secondary-button score-save-button" id="save-result-score">Save score</button>':''}${playback}<div class="result-notes">${result.details.map(d=>`<span>${swaraLabel(d.index)} · ${d.detected?d.accuracy+'%':'not heard'}${d.stability!==null&&d.stability!==undefined?' · '+Math.round(d.stability)+'¢ variation':''}</span>`).join('')}</div>${recallMarkup}<div class="feedback-actions"><button class="primary-button" id="next-exercise">Next exercise</button><button class="secondary-button" id="retry-exercise">${isMemory()?'Try again':'Listen & retry'}</button></div>`;
   if(playback)feedbackStop=attachFeedbackPlayback($('feedback'),{sound,playRequested:startAt=>scheduleFeedbackNotes(targets,startAt),playAnswer:isIdentification()?startAt=>scheduleFeedbackNotes(result.answers,startAt):null,recording,togetherAnswerDelay:isMemory()?referenceDuration():0,onError:()=>toast('The comparison could not play. Try again.')});
   $('next-exercise').onclick=nextExercise;$('retry-exercise').onclick=()=>{attempt++;if(mode==='sing'){renderExercise(false);begin();}else begin();};
   if(entry)$('save-result-score').onclick=event=>{if(saveLongTermScore(practiceJournalEntry(entry))){event.currentTarget.textContent='Saved';event.currentTarget.disabled=true;}else toast('Score could not be saved on this device.');};
@@ -337,7 +337,7 @@ function nextExercise(){
   if(mode==='sing'||isIdentification())begin();
 }
 function updateDaily(){const today=new Date().toDateString();const n=history.filter(h=>new Date(h.time).toDateString()===today).length;$('today-count').innerHTML=`${n} <span>/ 8</span>`;$('goal-ring').style.strokeDashoffset=String(125.67*(1-Math.min(n/8,1)));}
-function updateDroneButton(){$('drone-toggle').setAttribute('aria-pressed',String(drone));$('drone-toggle').setAttribute('aria-label',`Shruthi drone: ${drone?'on':'off'}; lower Pa, Sa, Sa at 30 BPM`);$('drone-status').textContent=drone?'On':'Off';}
+function updateDroneButton(){$('drone-toggle').setAttribute('aria-pressed',String(drone));$('drone-toggle').setAttribute('aria-label',`Shruthi drone: ${drone?'on':'off'}; P̣a, Sa, Sa at 30 BPM`);$('drone-status').textContent=drone?'On':'Off';}
 function showView(next){
   if(view!==next){
     if(busy())cancelExercise();
@@ -387,11 +387,11 @@ function renderProgress(){
 function renderLibrary(){
   const cards=RAGA_LIST.map(raga=>{
     const selected=raga.id===settings.raga;
-    const ascent=raga.ascent.map(note=>note.variant).join(' ');
-    const descent=raga.descent.map(note=>note.variant).join(' ');
+    const ascent=raga.ascent.map(note=>swaraDisplay(note,{short:true})).join(' ');
+    const descent=raga.descent.map(note=>swaraDisplay(note,{short:true})).join(' ');
     return `<article class="raga-card${selected?' selected':''}" data-raga-name="${raga.name.toLowerCase()}"><div class="raga-card-heading"><span class="label">${raga.number?`${String(raga.number).padStart(2,'0')} · `:''}${raga.type}</span>${selected?'<span class="raga-current">Selected</span>':''}</div><h2>${raga.name}</h2><p>${raga.description}</p><div class="raga-scale"><span>Ārohaṇa</span><strong>${ascent}</strong><span>Avarohaṇa</span><strong>${descent}</strong></div><div class="raga-actions"><button class="secondary-button" data-practice-raga="${raga.id}" aria-label="Practice ${raga.name}">${selected?'Continue practice':'Practice this raga'}</button><a href="${raga.source}" target="_blank" rel="noopener noreferrer">Scale source ↗</a></div></article>`;
   }).join('');
-  $('library-view').innerHTML=`<p class="eyebrow">THE SWARA LIBRARY</p><h1 class="progress-intro">Choose a raga.</h1><p class="page-description">Explore the note sets, then practice listening, naming, or singing in the selected raga.</p><p class="library-note">Seven swara names share twelve pitch positions in an octave. A raga chooses specific variants; some use different notes while ascending and descending.</p><div class="raga-search"><label for="raga-search">Find a raga</label><input id="raga-search" type="search" placeholder="Search 100 ragas" autocomplete="off"><span id="raga-count">100 ragas</span></div><div class="raga-grid">${cards}</div><h2 class="section-title">Notes in ${RAGAS[settings.raga].name}</h2><table class="data-table"><thead><tr><th>SWARA</th><th>VARIANT</th><th>WESTERN NOTE</th><th>FREQUENCY</th><th>LISTEN</th></tr></thead><tbody>${RAGA_NOTES.map((s,i)=>`<tr><td>${s.name}</td><td>${s.variant}</td><td>${noteName(settings.base+s.offset)}</td><td>${swaraHz(settings.base,i).toFixed(2)} Hz</td><td><button class="secondary-button" data-library-note="${i}" aria-label="Listen to ${s.name}">▷</button></td></tr>`).join('')}</tbody></table><p class="field-note">Pitches are relative to your selected Sa (${noteName(settings.base)}) and use equal temperament. These exercises use plain notes; characteristic phrases, gamakas, and intonation need guided listening beyond this pitch chart.</p>`;
+  $('library-view').innerHTML=`<p class="eyebrow">THE SWARA LIBRARY</p><h1 class="progress-intro">Choose a raga.</h1><p class="page-description">Explore the note sets, then practice listening, naming, or singing in the selected raga.</p><p class="library-note">Seven swara names share twelve pitch positions in an octave. A raga chooses specific variants; some use different notes while ascending and descending.</p><div class="raga-search"><label for="raga-search">Find a raga</label><input id="raga-search" type="search" placeholder="Search 100 ragas" autocomplete="off"><span id="raga-count">100 ragas</span></div><div class="raga-grid">${cards}</div><h2 class="section-title">Notes in ${RAGAS[settings.raga].name}</h2><table class="data-table"><thead><tr><th>SWARA</th><th>VARIANT</th><th>WESTERN NOTE</th><th>FREQUENCY</th><th>LISTEN</th></tr></thead><tbody>${RAGA_NOTES.map((s,i)=>`<tr><td>${swaraDisplay(s)}</td><td>${swaraDisplay(s,{short:true})}</td><td>${noteName(settings.base+s.offset)}</td><td>${swaraHz(settings.base,i).toFixed(2)} Hz</td><td><button class="secondary-button" data-library-note="${i}" aria-label="Listen to ${swaraDisplay(s)}">▷</button></td></tr>`).join('')}</tbody></table><p class="field-note">Pitches are relative to your selected Sa (${noteName(settings.base)}) and use equal temperament. These exercises use plain notes; characteristic phrases, gamakas, and intonation need guided listening beyond this pitch chart.</p>`;
   $('raga-search').oninput=event=>{
     const query=event.target.value.trim().toLowerCase();let count=0;
     $('library-view').querySelectorAll('.raga-card').forEach(card=>{card.hidden=!card.dataset.ragaName.includes(query);if(!card.hidden)count++;});

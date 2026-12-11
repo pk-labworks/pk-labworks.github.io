@@ -1,11 +1,11 @@
-import {RAGAS,midiHz} from './music.js?v=20261204-1';
-import {selectionFields} from './selection.js?v=20261204-1';
-import {detectLivePitch} from './swara-live-core.js?v=20261121-1';
-import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261127-1';
-import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261206-1';
+import {RAGAS,midiHz} from './music.js?v=20261211-2';
+import {selectionFields} from './selection.js?v=20261211-2';
+import {detectLivePitch} from './swara-live-core.js?v=20261211-2';
+import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261211-2';
+import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261211-1';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
-import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
+import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261211-2';
 import {bestLineAttempts,summarizeLineScores} from './score-summary.js?v=20261206-1';
 import {recordScore,saveLongTermScore} from './score-journal.js?v=20261206-3';
 

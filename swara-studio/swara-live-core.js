@@ -1,4 +1,4 @@
-import {noteName} from './music.js?v=20261204-1';
+import {noteName,octaveLabel} from './music.js?v=20261211-2';
 
 // Shared Swara Live tracker, adapted to Swara Studio's selected Sa and visual palette.
 export const LIVE_SWARAS=[
@@ -34,9 +34,9 @@ export function livePitchReading(frequency,tonicMidi,previousMidi=null){
   if(previousMidi!==null&&Math.abs(exactMidi-previousMidi)<.58)midi=previousMidi;
   const offset=midi-tonicMidi,index=((offset%12)+12)%12;
   const [shortName,fullName]=LIVE_SWARAS[index];
-  const swara=offset===12?'Upper Sa':offset<0?`Lower ${shortName}`:offset>12?`Higher ${shortName}`:shortName;
+  const swara=octaveLabel(shortName,offset);
   const cents=Math.round((exactMidi-midi)*100);
-  return {exactMidi,midi,index,swara,fullName,western:noteName(midi),frequency,cents,
+  return {exactMidi,midi,index,swara,fullName:fullName.replace(/\/[^/]+$/,`/ ${swara}`),western:noteName(midi),frequency,cents,
     tuning:Math.abs(cents)<5?'In tune':`${Math.abs(cents)} cents ${cents<0?'flat':'sharp'}`,
     tuningPosition:Math.max(4,Math.min(96,50+cents*.82))};
 }
@@ -55,7 +55,7 @@ export function drawLiveTrace(canvas,history,tonicMidi,now=performance.now(),opt
   const playhead=left+plotWidth*.78,historyWidth=playhead-left;
   const yFor=offset=>bottom-offset/12*plotHeight;
   const xFor=time=>playhead-(now-time)/LIVE_WINDOW_MS*historyWidth;
-  const labelAt=options.labelAt||((offset)=>offset===12?'Upper Sa':LIVE_SWARAS[offset][0]);
+  const labelAt=options.labelAt||((offset)=>offset===12?'Ṡa':LIVE_SWARAS[offset][0]);
   const inRaga=options.inRaga||(()=>false);
   ctx.font='10px sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
   for(let offset=0;offset<=12;offset++){

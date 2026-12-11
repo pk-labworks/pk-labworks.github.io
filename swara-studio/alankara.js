@@ -1,11 +1,11 @@
-import {RAGAS,midiHz} from './music.js?v=20261204-1';
-import {selectionFields} from './selection.js?v=20261204-1';
-import {detectLivePitch} from './swara-live-core.js?v=20261121-1';
-import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261127-1';
-import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261206-1';
+import {RAGAS,midiHz} from './music.js?v=20261211-2';
+import {selectionFields} from './selection.js?v=20261211-2';
+import {detectLivePitch} from './swara-live-core.js?v=20261211-2';
+import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261211-2';
+import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261211-1';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
-import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261125-1';
+import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261211-2';
 import {bestLineAttempts,summarizeLineScores} from './score-summary.js?v=20261206-1';
 import {recordScore,saveLongTermScore} from './score-journal.js?v=20261206-3';
 
@@ -175,7 +175,7 @@ export function createAlankaras({sound,getSettings,onSelection}){
       <div id="alankara-line-feedback" class="pattern-line-feedback" role="status" aria-live="polite" hidden></div>
       ${liveReadoutMarkup('alankara')}<div class="session-progress"><i id="alankara-progress-fill"></i></div></div>
       <div id="alankara-results" class="session-results" hidden></div>
-      <p class="sarali-source">Adapted from “Alankaarams” (lesson 6) in <em>karnATik Beginners’ Lessons Notation</em> (Rani, 2002). Patterns follow the selected raga’s swaras through Upper Sa; wide patterns repeat an endpoint when needed to complete the taalam.</p></div>`;
+      <p class="sarali-source">Adapted from “Alankaarams” (lesson 6) in <em>karnATik Beginners’ Lessons Notation</em> (Rani, 2002). Patterns follow the selected raga’s swaras through Ṡa; wide patterns repeat an endpoint when needed to complete the taalam.</p></div>`;
     for(const id of ['alankara-base','alankara-raga'])$(id).onchange=()=>onSelection({base:Number($('alankara-base').value),raga:$('alankara-raga').value});
     host.querySelectorAll('[data-alankara]').forEach(button=>button.onclick=()=>{selected=Number(button.dataset.alankara);render();});
     $('alankara-tempo').oninput=()=>{const value=Number($('alankara-tempo').value);if(Number.isInteger(value)&&value>=25&&value<=300)tempo=value;};

@@ -1,7 +1,7 @@
 import {scorePhraseLine} from './session.js?v=20261206-1';
 import {bestLineAttempts,summarizeLineScores,lineScoreSummaryMarkup} from './score-summary.js?v=20261206-1';
 
-const noteLabel=note=>note.offset===12?'Upper Sa':note.variant;
+const noteLabel=note=>note.variant;
 
 export function scorePatternLine(samples,beats,beatSeconds,base,notes,tolerance,codeForNote){
   const byCode=new Map(notes.map((note,index)=>[codeForNote(note),index]));
