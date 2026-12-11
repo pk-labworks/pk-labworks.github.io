@@ -66,8 +66,8 @@ export function drawLiveTrace(canvas,history,tonicMidi,now=performance.now(),opt
     ctx.fillStyle=highlight?'#476d4b':'#839184';ctx.fillText(plain,left-8,y);
     if(label!==plain){
       const x=left-8-ctx.measureText(plain).width+ctx.measureText(plain[0]).width/2;
-      ctx.fillStyle='#102d1e';ctx.font='900 11px Arial';ctx.textAlign='center';
-      ctx.fillText(label.includes('\u0308')?'••':'•',x,y+(label.includes('\u0323')?9:-8));
+      ctx.fillStyle='#102d1e';ctx.font='900 8px Arial';ctx.textAlign='center';
+      ctx.fillText(label.includes('\u0308')?'●●':'●',x,y+(label.includes('\u0323')?9:-8));
       ctx.font='10px sans-serif';ctx.textAlign='right';
     }
   }

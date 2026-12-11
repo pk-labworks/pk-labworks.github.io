@@ -1,7 +1,7 @@
-import {livePitchReading} from './swara-live-core.js?v=20261211-4';
+import {livePitchReading} from './swara-live-core.js?v=20261211-5';
 import {midiHz} from './music.js?v=20261211-2';
 import {pitchCircleMarkup,resetPitchCircle,updatePitchCircle} from './pitch-circle.js?v=20261211-2';
-import {setOctaveText} from './octave-notation.js?v=20261211-4';
+import {setOctaveText} from './octave-notation.js?v=20261211-5';
 
 const part=(host,prefix,name)=>host.querySelector(`#${prefix}-live-${name}`);
 

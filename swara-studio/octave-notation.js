@@ -23,7 +23,7 @@ export function highlightOctaveDots(root){
       wrapper.setAttribute('aria-label',`${initial}${tail}${variant}, ${mark==='\u0323'?'dot below':mark==='\u0308'?'two dots above':'dot above'}`);
       const visual=document.createElement('span');visual.setAttribute('aria-hidden','true');
       const letter=document.createElement('span');letter.className='octave-letter';letter.textContent=initial;
-      const dot=document.createElement('span');dot.className=`octave-dot ${mark==='\u0323'?'below':'above'}${mark==='\u0308'?' double':''}`;dot.textContent=mark==='\u0308'?'••':'•';
+      const dot=document.createElement('span');dot.className=`octave-dot ${mark==='\u0323'?'below':'above'}${mark==='\u0308'?' double':''}`;dot.textContent=mark==='\u0308'?'●●':'●';
       letter.append(dot);visual.append(letter,document.createTextNode(tail+variant));wrapper.append(visual);fragment.append(wrapper);
       from=MARKED_SWARA.lastIndex;
     }

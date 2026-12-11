@@ -538,10 +538,10 @@ dialog{max-height:calc(100vh - 32px);overflow-y:auto}
 .session-result-line .feedback-playback .secondary-button{height:32px;min-width:145px;font-size:10px}
 .octave-marked{display:inline-block;white-space:nowrap;vertical-align:baseline;color:inherit}
 .octave-letter{position:relative;display:inline-block;padding:.12em 0;margin:-.12em 0}
-.octave-marked .octave-dot{position:absolute;left:50%;transform:translateX(-50%);color:#102d1e;font-family:Arial,sans-serif;font-size:clamp(7px,.31em,24px);font-weight:900;line-height:1;letter-spacing:-.16em;text-shadow:0 0 .3px currentColor;pointer-events:none}
+.octave-marked .octave-dot{position:absolute;left:50%;transform:translateX(-50%);color:#102d1e;font-family:Arial,sans-serif;font-size:clamp(7px,.28em,20px);font-weight:900;line-height:1;text-shadow:0 0 .3px currentColor;pointer-events:none}
 .octave-marked .octave-dot.above{top:-.4em}
 .octave-marked .octave-dot.below{bottom:-.36em}
-.octave-marked .octave-dot.double{font-size:clamp(7px,.25em,20px)}
+.octave-marked .octave-dot.double{font-size:clamp(7px,.2em,15px);letter-spacing:-.22em}
 @media(max-width:520px){.feedback-playback .secondary-button{flex:1;min-width:135px}}
 
 .practice-layout{grid-template-columns:minmax(0,1fr);max-width:760px;margin-inline:auto}

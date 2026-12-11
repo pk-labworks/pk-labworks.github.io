@@ -1,8 +1,8 @@
 import {RAGAS,PITCH_POSITION_LABELS,midiHz,noteName,median,swaraDisplay,octaveLabel} from './music.js?v=20261211-2';
-import {LIVE_SWARAS,LIVE_WINDOW_MS,LIVE_GRAPH_FRAME_MS,detectLivePitch,livePitchReading,drawLiveTrace} from './swara-live-core.js?v=20261211-4';
+import {LIVE_SWARAS,LIVE_WINDOW_MS,LIVE_GRAPH_FRAME_MS,detectLivePitch,livePitchReading,drawLiveTrace} from './swara-live-core.js?v=20261211-5';
 import {selectionFields,SHRUTHIS} from './selection.js?v=20261211-2';
 import {pitchCircleMarkup,resetPitchCircle,updatePitchCircle} from './pitch-circle.js?v=20261211-2';
-import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-4';
+import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
 
 const FIND_SECONDS=5;
 export function suggestBaseShruthi(frequencies){

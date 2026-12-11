@@ -1,13 +1,13 @@
 import {RAGAS,phraseSwaras,swaraDisplay,midiHz,centsBetween,median} from './music.js?v=20261211-2';
-import {detectLivePitch} from './swara-live-core.js?v=20261211-4';
-import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261211-4';
+import {detectLivePitch} from './swara-live-core.js?v=20261211-5';
+import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261211-5';
 import {selectionFields,SHRUTHIS} from './selection.js?v=20261211-2';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261211-1';
 import {bestLineAttempts,summarizeLineScores,lineScoreSummaryMarkup} from './score-summary.js?v=20261206-1';
 import {recordScore,saveLongTermScore,phraseExerciseId} from './score-journal.js?v=20261206-3';
-import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-4';
+import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
 
 const STORAGE_KEY='swara-studio-custom-session-v1';
 const SAVED_KEY='swara-studio-saved-exercises-v1';
