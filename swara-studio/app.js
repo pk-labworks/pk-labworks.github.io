@@ -1,14 +1,16 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraDisplay,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261211-2';
-import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261211-2';
-import {createTools} from './tools.js?v=20261211-2';
-import {createPracticeSession} from './session.js?v=20261211-3';
-import {createSaraliVarasai} from './sarali.js?v=20261211-2';
-import {createAlankaras} from './alankara.js?v=20261211-2';
+import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261211-4';
+import {createTools} from './tools.js?v=20261211-4';
+import {createPracticeSession} from './session.js?v=20261211-4';
+import {createSaraliVarasai} from './sarali.js?v=20261211-4';
+import {createAlankaras} from './alankara.js?v=20261211-4';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261211-1';
 import {createRoundPicker} from './round-picker.js?v=20261206-3';
 import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261206-3';
+import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-4';
 const $=id=>document.getElementById(id);
+const styled=(id,value)=>setOctaveText($(id),value);
 const sound=new SoundEngine();
 const roundPicker=createRoundPicker();
 const defaultRanges=()=>Object.fromEntries([1,2,3].map(step=>[step,{lower:false,upper:false}]));
@@ -69,7 +71,7 @@ function setPhase(next,label,time=''){
   phase=next;
   document.querySelector('.practice-layout').classList.toggle('showing-result',next==='result');
   $('exercise-panel').classList.toggle('show-answer',next==='answer');
-  $('phase-label').textContent=label;
+  styled('phase-label',label);
   $('phase-time').textContent=time;
   document.querySelector('.phase-strip').hidden=next==='idle'||next==='result';
   $('phase-dot').classList.toggle('active',busy()&&phase!=='answer');
@@ -132,11 +134,12 @@ function renderExercise(newSequence=true){
   else $('exercise-title').after($('feedback'));
   document.querySelector('.practice-layout').classList.toggle('listening-only',concealed);
   document.querySelector('.practice-layout').classList.toggle('memory-mode',isMemory());
-  $('target-name').textContent=concealed?'?':swaraLabel(reference[0]);
+  styled('target-name',concealed?'?':swaraLabel(reference[0]));
   $('note-kicker').textContent=concealed?'HEAR SA FIRST':isMemory()?'FROM MEMORY':'YOUR REFERENCE';
-  $('target-western').textContent=concealed?senseOrder():isMemory()?'':noteReadout(reference[0]);
+  styled('target-western',concealed?senseOrder():isMemory()?'':noteReadout(reference[0]));
   $('sequence').hidden=responseTargets.length===1&&!concealed;
   $('sequence').innerHTML=responseTargets.map(i=>`<span>${concealed?'?':swaraLabel(i)}</span>`).join('');
+  highlightOctaveDots($('sequence'));
   $('duration-caption').textContent=`Round ${roundStatus.round} · ${roundStatus.covered}/${roundStatus.total} swaras chosen · ${step===1&&settings.sequential?'Low to high · ':''}Sa + ${count} ${count===1?'swara':'swaras'} · ${settings.tempo} BPM`;
   $('exercise-panel').classList.remove('show-result','memory-result');$('answer-options').hidden=true;$('feedback').hidden=true;answers=[];setPhase('idle',idlePrompt());resetPitchFill();
 }
@@ -179,7 +182,7 @@ function scheduleFeedbackNotes(indices,start=sound.ctx.currentTime+.05){
   indices.forEach((index,n)=>sound.scheduleReference(settings.base+SWARAS[index].offset,start+(n+1)*duration,duration));
   return (indices.length+1)*duration+.05;
 }
-async function countDown(seconds,label,signal){const start=performance.now();while(performance.now()-start<seconds*1000){const remaining=Math.ceil(seconds-(performance.now()-start)/1000);$('phase-label').textContent=label;$('phase-time').textContent=`${remaining}s`;await wait(Math.min(100,seconds*1000-(performance.now()-start)),signal);}}
+async function countDown(seconds,label,signal){const start=performance.now();while(performance.now()-start<seconds*1000){const remaining=Math.ceil(seconds-(performance.now()-start)/1000);styled('phase-label',label);$('phase-time').textContent=`${remaining}s`;await wait(Math.min(100,seconds*1000-(performance.now()-start)),signal);}}
 async function playReferences(indices,signal,conceal=false){
   throwIfAborted(signal);
   const duration=referenceDuration();
@@ -187,26 +190,26 @@ async function playReferences(indices,signal,conceal=false){
   setPhase('reference',anchored?'Listen to base Sa.':'Listen to the reference.');
   try{
     if(anchored){
-      $('note-kicker').textContent='BASE SA';$('target-name').textContent='Sa';$('target-western').textContent='Your base note.';
+      $('note-kicker').textContent='BASE SA';styled('target-name','Sa');styled('target-western','Your base note.');
       sound.reference(settings.base,duration);
       await countDown(duration,'Base Sa.',signal);
       throwIfAborted(signal);
-      if(conceal){$('note-kicker').textContent='HEAR SA FIRST';$('target-name').textContent='?';$('target-western').textContent=senseOrder();}
+      if(conceal){$('note-kicker').textContent='HEAR SA FIRST';styled('target-name','?');styled('target-western',senseOrder());}
       else $('note-kicker').textContent='YOUR REFERENCE';
     }
     for(let n=0;n<indices.length;n++){
       throwIfAborted(signal);
       const index=indices[n];
       if(!conceal){
-        $('target-name').textContent=swaraLabel(index);
-        $('target-western').textContent=noteReadout(index);
+        styled('target-name',swaraLabel(index));
+        styled('target-western',noteReadout(index));
       }
       sound.reference(settings.base+SWARAS[index].offset,duration,SWARAS[index].variant);
       const label=conceal?`Listen to swara ${n+1} of ${indices.length}.`:`Listen to ${swaraLabel(index)}.`;
       await countDown(duration,label,signal);
     }
   }finally{
-    if(conceal&&isIdentification()){$('note-kicker').textContent='HEAR SA FIRST';$('target-name').textContent='?';$('target-western').textContent=senseOrder();}
+    if(conceal&&isIdentification()){$('note-kicker').textContent='HEAR SA FIRST';styled('target-name','?');styled('target-western',senseOrder());}
   }
 }
 async function preview(){
@@ -235,7 +238,7 @@ async function begin(){
   try{
     setPhase('preparing',isIdentification()?'Preparing the reference.':'Waiting for microphone access…');await sound.unlock();throwIfAborted(signal);
     if(!isIdentification()){await sound.microphone(signal);if(signal.aborted)return;sound.analyser.fftSize=4096;sound.analyser.smoothingTimeConstant=0;micBuffer=new Float32Array(sound.analyser.fftSize);}
-    if(isIdentification()){await playReferences(reference,signal,true);setPhase('answer',answerPrompt());$('answer-options').hidden=false;$('answer-options').innerHTML=availableIndices().sort((a,b)=>SWARAS[a].offset-SWARAS[b].offset).map(i=>`<button data-answer="${i}">${swaraLabel(i)}</button>`).join('');updateAnswerEntry();return;}
+    if(isIdentification()){await playReferences(reference,signal,true);setPhase('answer',answerPrompt());$('answer-options').hidden=false;$('answer-options').innerHTML=availableIndices().sort((a,b)=>SWARAS[a].offset-SWARAS[b].offset).map(i=>`<button data-answer="${i}">${swaraLabel(i)}</button>`).join('');highlightOctaveDots($('answer-options'));updateAnswerEntry();return;}
     if(mode==='sing'){
       await playReferences(reference,signal);
       throwIfAborted(signal);
@@ -244,8 +247,8 @@ async function begin(){
       $('note-kicker').textContent='BASE SA';
       await playReferences([0],signal);
       throwIfAborted(signal);
-      $('target-name').textContent=swaraLabel(targets[0]);
-      $('target-western').textContent='';
+      styled('target-name',swaraLabel(targets[0]));
+      styled('target-western','');
     }
     setPhase('recording',`Sing ${swaraLabel(responseTargets[0])}.`);$('note-kicker').textContent=isMemory()?'SING FROM MEMORY':'YOUR TURN TO SING';
     if(isMemory())sound.scheduleClickTrack(sound.ctx.currentTime,beatSeconds(),responseTargets.length,0);
@@ -266,15 +269,15 @@ function captureFrame(){
     if(frequency)advancePitchFill(sampleMs,frequency,responseTargets[current]);
     samples.push({t,hz:frequency||null,index:responseTargets[current]});
   }
-  $('target-name').textContent=swaraLabel(responseTargets[current]);$('target-western').textContent=isMemory()?'':noteReadout(responseTargets[current]);
-  $('phase-label').textContent=`Sing ${swaraLabel(responseTargets[current])}${responseTargets.length>1?` · note ${current+1} of ${responseTargets.length}`:''}.`;$('phase-time').textContent=`${Math.max(0,Math.ceil(totalSeconds-t))}s`;
+  styled('target-name',swaraLabel(responseTargets[current]));styled('target-western',isMemory()?'':noteReadout(responseTargets[current]));
+  styled('phase-label',`Sing ${swaraLabel(responseTargets[current])}${responseTargets.length>1?` · note ${current+1} of ${responseTargets.length}`:''}.`);$('phase-time').textContent=`${Math.max(0,Math.ceil(totalSeconds-t))}s`;
   [...$('sequence').children].forEach((el,i)=>el.classList.toggle('current',current===i));animation=requestAnimationFrame(captureFrame);
 }
 function cancelExercise(){
   controller?.abort();stopComparison();cancelAnimationFrame(animation);sound.stopNotes();sound.finishRecording();sound.releaseMic();previewing=false;
   $('note-kicker').textContent=isIdentification()?'HEAR SA FIRST':isMemory()?'FROM MEMORY':'YOUR REFERENCE';
-  $('target-name').textContent=isIdentification()?'?':swaraLabel(targets[0]);
-  $('target-western').textContent=isIdentification()?senseOrder():isMemory()?'':noteReadout(targets[0]);
+  styled('target-name',isIdentification()?'?':swaraLabel(targets[0]));
+  styled('target-western',isIdentification()?senseOrder():isMemory()?'':noteReadout(targets[0]));
   setPhase('idle',idlePrompt());$('answer-options').hidden=true;resetPitchFill();
 }
 function answer(index){
@@ -284,11 +287,11 @@ function answer(index){
 }
 function updateAnswerEntry(){
   if(!isIdentification())return;
-  [...$('sequence').children].forEach((el,i)=>{el.textContent=answers[i]===undefined?'?':swaraLabel(answers[i]);el.classList.toggle('chosen',answers[i]!==undefined);});
+  [...$('sequence').children].forEach((el,i)=>{setOctaveText(el,answers[i]===undefined?'?':swaraLabel(answers[i]));el.classList.toggle('chosen',answers[i]!==undefined);});
   $('answer-undo').disabled=answers.length===0;
   $('answer-clear').disabled=answers.length===0;
   $('answer-submit').disabled=answers.length!==targets.length;
-  if(phase==='answer')$('phase-label').textContent=answerPrompt();
+  if(phase==='answer')styled('phase-label',answerPrompt());
 }
 function submitAnswer(){
   if(phase!=='answer'||answers.length!==targets.length)return;
@@ -296,8 +299,8 @@ function submitAnswer(){
     const correct=answers[n]===target;
     return {index:target,accuracy:correct?100:0,pass:correct,cents:null,stability:null,detected:true};
   });
-  $('target-name').textContent=targets.length===1?swaraLabel(targets[0]):'✓';
-  $('target-western').textContent=targets.map(swaraLabel).join(' · ');
+  styled('target-name',targets.length===1?swaraLabel(targets[0]):'✓');
+  styled('target-western',targets.map(swaraLabel).join(' · '));
   const average=Math.round(details.reduce((sum,n)=>sum+n.accuracy,0)/details.length);
   finishResult({accuracy:details.every(n=>n.pass)?average:Math.min(average,59),pass:details.every(n=>n.pass),voiced:true,details,identification:true,answers:[...answers]});
 }
@@ -327,6 +330,7 @@ function finishResult(result,recording=null){
   const weakNotes=result.details.map((detail,position)=>({detail,position})).filter(({detail})=>detail.accuracy<60);
   const weakMarkup=!result.identification&&weakNotes.length?`<p>Below 60%: ${weakNotes.map(({detail,position})=>`${responseTargets.length>1?`note ${position+1} `:''}${swaraLabel(detail.index)} (${detail.accuracy}%)`).join(', ')}.</p>`:'';
     $('exercise-panel').classList.add('show-result');$('exercise-panel').classList.toggle('memory-result',isMemory());$('feedback').hidden=false;$('feedback').innerHTML=`<h3>${heading}</h3><p>${body}</p>${weakMarkup}${result.identification?`<div class="feedback-stat">Score: ${result.accuracy}%</div>`:`<div class="feedback-stat">Phrase score: ${result.accuracy}% · each swara needs at least 60%${!result.voiced?' · No reliable voice detected':''}</div>`}${entry?'<button class="secondary-button score-save-button" id="save-result-score">Save score</button>':''}${playback}<div class="result-notes">${result.details.map(d=>`<span>${swaraLabel(d.index)} · ${d.detected?d.accuracy+'%':'not heard'}${d.stability!==null&&d.stability!==undefined?' · '+Math.round(d.stability)+'¢ variation':''}</span>`).join('')}</div>${recallMarkup}<div class="feedback-actions"><button class="primary-button" id="next-exercise">Next exercise</button><button class="secondary-button" id="retry-exercise">${isMemory()?'Try again':'Listen & retry'}</button></div>`;
+  highlightOctaveDots($('feedback'));
   if(playback)feedbackStop=attachFeedbackPlayback($('feedback'),{sound,playRequested:startAt=>scheduleFeedbackNotes(targets,startAt),playAnswer:isIdentification()?startAt=>scheduleFeedbackNotes(result.answers,startAt):null,recording,togetherAnswerDelay:isMemory()?referenceDuration():0,onError:()=>toast('The comparison could not play. Try again.')});
   $('next-exercise').onclick=nextExercise;$('retry-exercise').onclick=()=>{attempt++;if(mode==='sing'){renderExercise(false);begin();}else begin();};
   if(entry)$('save-result-score').onclick=event=>{if(saveLongTermScore(practiceJournalEntry(entry))){event.currentTarget.textContent='Saved';event.currentTarget.disabled=true;}else toast('Score could not be saved on this device.');};
@@ -392,6 +396,7 @@ function renderLibrary(){
     return `<article class="raga-card${selected?' selected':''}" data-raga-name="${raga.name.toLowerCase()}"><div class="raga-card-heading"><span class="label">${raga.number?`${String(raga.number).padStart(2,'0')} · `:''}${raga.type}</span>${selected?'<span class="raga-current">Selected</span>':''}</div><h2>${raga.name}</h2><p>${raga.description}</p><div class="raga-scale"><span>Ārohaṇa</span><strong>${ascent}</strong><span>Avarohaṇa</span><strong>${descent}</strong></div><div class="raga-actions"><button class="secondary-button" data-practice-raga="${raga.id}" aria-label="Practice ${raga.name}">${selected?'Continue practice':'Practice this raga'}</button><a href="${raga.source}" target="_blank" rel="noopener noreferrer">Scale source ↗</a></div></article>`;
   }).join('');
   $('library-view').innerHTML=`<p class="eyebrow">THE SWARA LIBRARY</p><h1 class="progress-intro">Choose a raga.</h1><p class="page-description">Explore the note sets, then practice listening, naming, or singing in the selected raga.</p><p class="library-note">Seven swara names share twelve pitch positions in an octave. A raga chooses specific variants; some use different notes while ascending and descending.</p><div class="raga-search"><label for="raga-search">Find a raga</label><input id="raga-search" type="search" placeholder="Search 100 ragas" autocomplete="off"><span id="raga-count">100 ragas</span></div><div class="raga-grid">${cards}</div><h2 class="section-title">Notes in ${RAGAS[settings.raga].name}</h2><table class="data-table"><thead><tr><th>SWARA</th><th>VARIANT</th><th>WESTERN NOTE</th><th>FREQUENCY</th><th>LISTEN</th></tr></thead><tbody>${RAGA_NOTES.map((s,i)=>`<tr><td>${swaraDisplay(s)}</td><td>${swaraDisplay(s,{short:true})}</td><td>${noteName(settings.base+s.offset)}</td><td>${swaraHz(settings.base,i).toFixed(2)} Hz</td><td><button class="secondary-button" data-library-note="${i}" aria-label="Listen to ${swaraDisplay(s)}">▷</button></td></tr>`).join('')}</tbody></table><p class="field-note">Pitches are relative to your selected Sa (${noteName(settings.base)}) and use equal temperament. These exercises use plain notes; characteristic phrases, gamakas, and intonation need guided listening beyond this pitch chart.</p>`;
+  highlightOctaveDots($('library-view'));
   $('raga-search').oninput=event=>{
     const query=event.target.value.trim().toLowerCase();let count=0;
     $('library-view').querySelectorAll('.raga-card').forEach(card=>{card.hidden=!card.dataset.ragaName.includes(query);if(!card.hidden)count++;});
@@ -446,6 +451,6 @@ tools=createTools({sound,getSettings:()=>settings,getNotes:()=>RAGA_NOTES,onSele
 session=createPracticeSession({sound,getSettings:()=>settings,onSelection:setSelection});
 sarali=createSaraliVarasai({sound,getSettings:()=>settings,onSelection:setSelection});
 alankara=createAlankaras({sound,getSettings:()=>settings,onSelection:setSelection});
-updateConfig();updateDroneButton();syncPath();renderExercise();
+updateConfig();updateDroneButton();syncPath();renderExercise();highlightOctaveDots(document.body);
 if(historyNeedsCompaction)save();
 readScoreJournal();

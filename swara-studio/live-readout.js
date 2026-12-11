@@ -1,6 +1,7 @@
-import {livePitchReading} from './swara-live-core.js?v=20261211-2';
+import {livePitchReading} from './swara-live-core.js?v=20261211-4';
 import {midiHz} from './music.js?v=20261211-2';
 import {pitchCircleMarkup,resetPitchCircle,updatePitchCircle} from './pitch-circle.js?v=20261211-2';
+import {setOctaveText} from './octave-notation.js?v=20261211-4';
 
 const part=(host,prefix,name)=>host.querySelector(`#${prefix}-live-${name}`);
 
@@ -20,8 +21,8 @@ export function clearLiveReadout(host,prefix,{preserveCircle=false}={}){
 
 export function showLiveReadout(host,prefix,frequency,base,previousMidi,feedback={}){
   const reading=livePitchReading(frequency,base,previousMidi);
-  part(host,prefix,'note').textContent=reading.swara;
-  part(host,prefix,'name').textContent=reading.fullName;
+  setOctaveText(part(host,prefix,'note'),reading.swara);
+  setOctaveText(part(host,prefix,'name'),reading.fullName);
   part(host,prefix,'western').textContent=reading.western;
   part(host,prefix,'hz').textContent=`${frequency.toFixed(1)} Hz`;
   const targetHz=feedback.targetHz||midiHz(reading.midi);

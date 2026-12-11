@@ -1,13 +1,14 @@
 import {RAGAS,midiHz} from './music.js?v=20261211-2';
 import {selectionFields} from './selection.js?v=20261211-2';
-import {detectLivePitch} from './swara-live-core.js?v=20261211-2';
-import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261211-2';
+import {detectLivePitch} from './swara-live-core.js?v=20261211-4';
+import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261211-4';
 import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261211-1';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
 import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261211-2';
 import {bestLineAttempts,summarizeLineScores} from './score-summary.js?v=20261206-1';
 import {recordScore,saveLongTermScore} from './score-journal.js?v=20261206-3';
+import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-4';
 
 const rows=text=>text.trim().split('\n').map(line=>line.trim());
 export const ALANKARAS=[
@@ -176,6 +177,7 @@ export function createAlankaras({sound,getSettings,onSelection}){
       ${liveReadoutMarkup('alankara')}<div class="session-progress"><i id="alankara-progress-fill"></i></div></div>
       <div id="alankara-results" class="session-results" hidden></div>
       <p class="sarali-source">Adapted from “Alankaarams” (lesson 6) in <em>karnATik Beginners’ Lessons Notation</em> (Rani, 2002). Patterns follow the selected raga’s swaras through Ṡa; wide patterns repeat an endpoint when needed to complete the taalam.</p></div>`;
+    highlightOctaveDots(host);
     for(const id of ['alankara-base','alankara-raga'])$(id).onchange=()=>onSelection({base:Number($('alankara-base').value),raga:$('alankara-raga').value});
     host.querySelectorAll('[data-alankara]').forEach(button=>button.onclick=()=>{selected=Number(button.dataset.alankara);render();});
     $('alankara-tempo').oninput=()=>{const value=Number($('alankara-tempo').value);if(Number.isInteger(value)&&value>=25&&value<=300)tempo=value;};
@@ -221,7 +223,7 @@ export function createAlankaras({sound,getSettings,onSelection}){
       const now=sound.ctx.currentTime,elapsed=Math.max(0,now-startAt),current=Math.min(beats.length-1,Math.floor(elapsed/beat));
       const window=windows[current],noteKey=`${lineIndex}:${attempt}:${window.start}`;
       if(phase==='sing')setPitchCircleNote(host,'alankara',noteKey);
-      $('alankara-current').textContent=cueLabels[current];
+      setOctaveText($('alankara-current'),cueLabels[current]);
       $('alankara-count').textContent=`Line ${lineIndex+1} of ${lineCount} · ${phase==='listen'?'Listen':'Sing'}${maxAttempts>1?` · try ${attempt} of ${maxAttempts}`:''}`;
       $('alankara-status').textContent=`${phase==='listen'?'Listen to':'Sing'} line ${lineIndex+1} of ${lineCount}${maxAttempts>1?` · try ${attempt} of ${maxAttempts}`:''}.`;
       const phaseProgress=phase==='listen'?.5*Math.min(1,elapsed/duration):.5+.5*Math.min(1,elapsed/duration);
@@ -285,6 +287,7 @@ export function createAlankaras({sound,getSettings,onSelection}){
             attempts.push(result);
             if(justSing)break;
             $('alankara-line-feedback').innerHTML=lineFeedbackMarkup(lineIndex,attempt,result,raga.notes,{singlePass:justSing,lastLine:lineIndex===lines.length-1});
+            highlightOctaveDots($('alankara-line-feedback'));
             $('alankara-line-feedback').hidden=false;
             $('alankara-line-feedback').scrollIntoView({block:'nearest'});
             const retry=!justSing&&shouldRetryPatternLine(result.score,attempt);
@@ -308,6 +311,7 @@ export function createAlankaras({sound,getSettings,onSelection}){
       const scoreEntry=hasScores?{time:Date.now(),id:`alankara:${selected}`,label:`Alankaras · ${pattern.short}`,raga:settings.raga,base:settings.base,mode:justSing?'Recall':'Learn',tempo,level:settings.level,score:sessionScore}:null;
       const saved=!hasScores||recordScore(scoreEntry,scoreEntry.time);
       $('alankara-results').innerHTML=patternSummaryMarkup(results,raga.notes,tolerance,{singlePass:justSing,linePlaybackMarkup:justSing?index=>playbackButtons('Play what you sang',!!recording,{line:index,requestedLabel:'Play what is asked'}):null})+(scoreEntry&&saved?'<button class="secondary-button score-save-button" type="button" data-save-current-score>Save score</button>':'')+(saved?'':'<p class="field-note">This score could not be saved on this device.</p>')+(needsPractice?'<button id="alankara-guided-retry" class="primary-button" type="button">Listen and Sing</button>':'');
+      highlightOctaveDots($('alankara-results'));
       $('alankara-results').hidden=false;
       $('alankara-results').querySelector('[data-save-current-score]')?.addEventListener('click',event=>{if(saveLongTermScore(scoreEntry)){event.currentTarget.textContent='Saved';event.currentTarget.disabled=true;}else $('alankara-status').textContent='Score could not be saved on this device.';});
       if(justSing)feedbackStop=attachFeedbackPlayback($('alankara-results'),{sound,playRequestedLine:(index,startAt)=>{scheduleLine(lines[index],notesByCode,settings.base,beat,startAt);return lines[index].length*beat+.05;},recording,lineSegments:linePlaybackSegments(lines.map(line=>line.length),beat),onError:()=>{$('alankara-status').textContent='Playback could not start. Try again.';}});

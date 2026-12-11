@@ -1,7 +1,8 @@
 import {RAGAS,PITCH_POSITION_LABELS,midiHz,noteName,median,swaraDisplay,octaveLabel} from './music.js?v=20261211-2';
-import {LIVE_SWARAS,LIVE_WINDOW_MS,LIVE_GRAPH_FRAME_MS,detectLivePitch,livePitchReading,drawLiveTrace} from './swara-live-core.js?v=20261211-2';
+import {LIVE_SWARAS,LIVE_WINDOW_MS,LIVE_GRAPH_FRAME_MS,detectLivePitch,livePitchReading,drawLiveTrace} from './swara-live-core.js?v=20261211-4';
 import {selectionFields,SHRUTHIS} from './selection.js?v=20261211-2';
 import {pitchCircleMarkup,resetPitchCircle,updatePitchCircle} from './pitch-circle.js?v=20261211-2';
+import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-4';
 
 const FIND_SECONDS=5;
 export function suggestBaseShruthi(frequencies){
@@ -75,8 +76,8 @@ export function createTools({sound,getSettings,getNotes,onSelection}){
   function showPitch(frequency,now){
     const reading=livePitchReading(frequency,getSettings().base,previousMidi);
     previousMidi=reading.midi;lastVoice=now;
-    host.querySelector('#tool-live-note').textContent=reading.swara;
-    host.querySelector('#tool-live-name').textContent=reading.fullName;
+    setOctaveText(host.querySelector('#tool-live-note'),reading.swara);
+    setOctaveText(host.querySelector('#tool-live-name'),reading.fullName);
     host.querySelector('#tool-live-western').textContent=reading.western;
     host.querySelector('#tool-live-hz').textContent=`${frequency.toFixed(1)} Hz`;
     host.querySelector('#tool-live-cents').textContent=reading.tuning;
@@ -187,6 +188,7 @@ export function createTools({sound,getSettings,getNotes,onSelection}){
   function render(){
     const finding=mode==='find';
     host.innerHTML=`<p class="eyebrow">${finding?'LEARNING PATH · 01':'SWARA TOOLS'}</p><h1 class="progress-intro">${finding?'Find my shruthi.':'Explore every pitch.'}</h1><p class="page-description">${finding?'Sing “aaa” comfortably for five seconds. I’ll suggest your ideal shruthi.':'Sing to see your pitch or play a swara.'}</p>${finding?'':`<div class="tool-tabs" role="tablist" aria-label="Swara tools"><button role="tab" data-tool="see" aria-selected="${mode==='see'}">Sing</button><button role="tab" data-tool="play" aria-selected="${mode==='play'}">Play</button></div>`}${mode==='see'?liveView():finding?findView():piano()}`;
+    highlightOctaveDots(host);
     if(mode==='see')requestAnimationFrame(()=>{if(!host.hidden)drawTrace();});
   }
   function openFind(){stop();mode='find';}

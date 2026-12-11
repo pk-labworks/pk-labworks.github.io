@@ -62,7 +62,14 @@ export function drawLiveTrace(canvas,history,tonicMidi,now=performance.now(),opt
     const y=yFor(offset),highlight=offset===0||offset===12||inRaga(offset);
     ctx.strokeStyle=highlight?'#c9d9c1':'#e4e9df';ctx.lineWidth=highlight?1.4:1;
     ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
-    ctx.fillStyle=highlight?'#476d4b':'#839184';ctx.fillText(labelAt(offset),left-8,y);
+    const label=labelAt(offset),plain=label.replace(/[\u0307\u0308\u0323]/g,'');
+    ctx.fillStyle=highlight?'#476d4b':'#839184';ctx.fillText(plain,left-8,y);
+    if(label!==plain){
+      const x=left-8-ctx.measureText(plain).width+ctx.measureText(plain[0]).width/2;
+      ctx.fillStyle='#102d1e';ctx.font='900 11px Arial';ctx.textAlign='center';
+      ctx.fillText(label.includes('\u0308')?'••':'•',x,y+(label.includes('\u0323')?9:-8));
+      ctx.font='10px sans-serif';ctx.textAlign='right';
+    }
   }
   if(Number.isFinite(options.targetOffset)){
     const y=yFor(options.targetOffset),band=Math.max(2,(options.toleranceCents||25)/100/12*plotHeight);
