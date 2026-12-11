@@ -1,11 +1,11 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261204-1';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261121-1';
 import {createTools} from './tools.js?v=20261204-1';
-import {createPracticeSession} from './session.js?v=20261206-3';
-import {createSaraliVarasai} from './sarali.js?v=20261206-3';
-import {createAlankaras} from './alankara.js?v=20261206-3';
+import {createPracticeSession} from './session.js?v=20261211-1';
+import {createSaraliVarasai} from './sarali.js?v=20261211-1';
+import {createAlankaras} from './alankara.js?v=20261211-1';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261204-1';
-import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261203-1';
+import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261211-1';
 import {createRoundPicker} from './round-picker.js?v=20261206-3';
 import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261206-3';
 const $=id=>document.getElementById(id);
@@ -173,8 +173,8 @@ function throwIfAborted(signal){if(signal.aborted)throw new DOMException('Cancel
 function stopComparison(){
   feedbackStop?.();feedbackStop=null;
 }
-function scheduleFeedbackNotes(indices){
-  const duration=referenceDuration(),start=sound.ctx.currentTime+.05;
+function scheduleFeedbackNotes(indices,start=sound.ctx.currentTime+.05){
+  const duration=referenceDuration();
   sound.scheduleReference(settings.base,start,duration);
   indices.forEach((index,n)=>sound.scheduleReference(settings.base+SWARAS[index].offset,start+(n+1)*duration,duration));
   return (indices.length+1)*duration+.05;
@@ -327,7 +327,7 @@ function finishResult(result,recording=null){
   const weakNotes=result.details.map((detail,position)=>({detail,position})).filter(({detail})=>detail.accuracy<60);
   const weakMarkup=!result.identification&&weakNotes.length?`<p>Below 60%: ${weakNotes.map(({detail,position})=>`${responseTargets.length>1?`note ${position+1} `:''}${swaraLabel(detail.index)} (${detail.accuracy}%)`).join(', ')}.</p>`:'';
   $('exercise-panel').classList.add('show-result');$('exercise-panel').classList.toggle('memory-result',isMemory());$('feedback').hidden=false;$('feedback').innerHTML=`<h3>${heading}</h3><p>${body}</p>${weakMarkup}${result.identification?`<div class="feedback-stat">Score: ${result.accuracy}%</div>`:`<div class="feedback-stat">Phrase score: ${result.accuracy}% · each swara needs at least 60%${!result.voiced?' · No reliable voice detected':''}</div>`}${entry?'<button class="secondary-button score-save-button" id="save-result-score">Save score</button>':''}${playback}<div class="result-notes">${result.details.map(d=>`<span>${SWARAS[d.index].name} · ${d.detected?d.accuracy+'%':'not heard'}${d.stability!==null&&d.stability!==undefined?' · '+Math.round(d.stability)+'¢ variation':''}</span>`).join('')}</div>${recallMarkup}<div class="feedback-actions"><button class="primary-button" id="next-exercise">Next exercise</button><button class="secondary-button" id="retry-exercise">${isMemory()?'Try again':'Listen & retry'}</button></div>`;
-  if(playback)feedbackStop=attachFeedbackPlayback($('feedback'),{sound,playRequested:()=>scheduleFeedbackNotes(targets),playAnswer:isIdentification()?()=>scheduleFeedbackNotes(result.answers):null,recording,onError:()=>toast('The comparison could not play. Try again.')});
+  if(playback)feedbackStop=attachFeedbackPlayback($('feedback'),{sound,playRequested:startAt=>scheduleFeedbackNotes(targets,startAt),playAnswer:isIdentification()?startAt=>scheduleFeedbackNotes(result.answers,startAt):null,recording,togetherAnswerDelay:isMemory()?referenceDuration():0,onError:()=>toast('The comparison could not play. Try again.')});
   $('next-exercise').onclick=nextExercise;$('retry-exercise').onclick=()=>{attempt++;if(mode==='sing'){renderExercise(false);begin();}else begin();};
   if(entry)$('save-result-score').onclick=event=>{if(saveLongTermScore(practiceJournalEntry(entry))){event.currentTarget.textContent='Saved';event.currentTarget.disabled=true;}else toast('Score could not be saved on this device.');};
 }
