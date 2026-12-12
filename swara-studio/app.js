@@ -45,7 +45,7 @@ try{
 let RAGA_NOTES=RAGAS[settings.raga].notes,SWARAS=practiceSwaras(RAGAS[settings.raga]);
 const swaraHz=(base,index)=>swaraHzFor(base,index,SWARAS);
 const scorePitch=(samples,targets,secondsPerNote,base,tolerance)=>scorePitchFor(samples,targets,secondsPerNote,base,tolerance,SWARAS,60);
-let step=1,mode='sing',reference=[0],targets=[0],responseTargets=[0],answers=[],roundStatus=null,phase='idle',attempt=1,exercise=1,controller=null,samples=[],view='practice',drone=false,animation=0,recordStart=0,lastSample=0,totalSeconds=60/25,pitchFillVoicedSeconds=0,pitchFillNote=-1,previewing=false,previewReturnPhase='idle',feedbackStop=null,tools=null,session=null,sarali=null,micBuffer=null;
+let step=1,mode='sing',reference=[0],targets=[0],responseTargets=[0],answers=[],roundStatus=null,phase='idle',attempt=1,exercise=1,controller=null,samples=[],view='practice',drone=false,animation=0,recordStart=0,lastSample=0,totalSeconds=60/25,pitchFillVoicedSeconds=0,pitchFillNote=-1,previewing=false,previewReturnPhase='idle',feedbackStop=null,tools=null,session=null,sarali=null,alankara=null,micBuffer=null;
 const showLiveNote={sing:false,memory:true};
 const titles={1:['THE FOUNDATIONS','One swara at a time.','Listen closely. Sing freely. Let your ear lead the way.'],2:['A STEP FORWARD','One note leads to another.','Hold two sounds in your mind, then find each swara.'],3:['MUSICAL MEMORY','Let three notes become one.','Listen for the shape of a phrase, then respond in order.']};
 const isIdentification=()=>mode==='name';
