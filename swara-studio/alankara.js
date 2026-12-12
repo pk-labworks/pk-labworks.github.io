@@ -2,7 +2,7 @@ import {RAGAS,midiHz} from './music.js?v=20261211-9';
 import {selectionFields} from './selection.js?v=20261211-2';
 import {detectLivePitch} from './swara-live-core.js?v=20261211-5';
 import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261211-5';
-import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261211-9';
+import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261212-2';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261211-8';
 import {createLineRecordings} from './line-recordings.js?v=20261211-8';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
@@ -135,7 +135,7 @@ export function alankaraPattern(ragaId,index){
 export function createAlankaras({sound,getSettings,onSelection}){
   const host=document.getElementById('alankara-view');
   const $=id=>host.querySelector(`#${id}`);
-  let selected=0,tempo=25,running=false,runId=0,frame=0,micActive=false,micBuffer=null,previousMidi=null,lastMicSample=0,lastVoiceAt=0,feedbackStop=null;
+  let selected=0,tempo=25,running=false,runId=0,frame=0,micActive=false,micBuffer=null,previousMidi=null,lastMicSample=0,lastVoiceAt=0,feedbackStop=null,showNoteLearn=false,showNoteRecall=true,activeJustSing=false;
   const lineRecordings=createLineRecordings(sound);
 
   function showLineWindow(lineIndex){
@@ -173,7 +173,7 @@ export function createAlankaras({sound,getSettings,onSelection}){
       <label class="sarali-tempo-label">Tempo (BPM) <input id="alankara-tempo" type="number" min="25" max="300" step="1" value="${tempo}"></label>
       <div class="alankara-picker" role="group" aria-label="Alankara patterns">${ALANKARAS.map((item,i)=>`<button type="button" data-alankara="${i}" aria-pressed="${i===selected}"><span>${String(i+1).padStart(2,'0')}</span><strong>${item.short}</strong></button>`).join('')}</div>
       <div class="alankara-meta"><strong>${pattern.name}</strong><span>${pattern.beats} beats · ${pattern.groups.join(' + ')}</span></div>
-      <div class="sarali-actions"><button id="alankara-practice" class="primary-button" type="button">Listen and Sing</button><button id="alankara-just-sing" class="secondary-button" type="button">Sing</button><button id="alankara-next" class="secondary-button" type="button" hidden>Next alankara</button></div>
+      <div class="sarali-actions"><button id="alankara-practice" class="primary-button" type="button">Listen and Sing</button><button id="alankara-just-sing" class="secondary-button" type="button">Sing</button><button id="alankara-next" class="secondary-button" type="button" hidden>Next alankara</button><label class="show-note-label"><input id="alankara-show-note" type="checkbox" aria-controls="alankara-pitch-circle" ${showNoteLearn?'checked':''}> Show note</label></div>
       <p id="alankara-status" class="session-status" role="status">Ready for pattern ${selected+1}.</p>
       <div id="alankara-stage" class="session-stage pattern-stage"><div class="session-stage-top"><span class="label">CURRENT SWARA</span><span id="alankara-count">${pattern.lines.length} lines</span></div><strong id="alankara-current">—</strong>
       <div class="sarali-score alankara-score"><h2>Pattern ${String(selected+1).padStart(2,'0')}</h2>${pattern.lines.map((bars,lineIndex)=>`<div class="sarali-score-line" data-alankara-line="${lineIndex}"><span class="sarali-line-number">${lineIndex+1}</span>${bars.map((bar,barIndex)=>`<span class="sarali-bar">${bar.map((beat,beatIndex)=>`<span class="${beat.hold?'hold':''}" data-alankara-beat="${bars.slice(0,barIndex).reduce((sum,part)=>sum+part.length,0)+beatIndex}" aria-label="${beat.hold?'Hold previous swara':beat.label}">${beat.label}</span>`).join('')}</span>`).join('')}</div>`).join('')}</div>
@@ -188,6 +188,8 @@ export function createAlankaras({sound,getSettings,onSelection}){
     $('alankara-tempo').onchange=()=>{const value=Number($('alankara-tempo').value);tempo=Number.isInteger(value)?Math.max(25,Math.min(300,value)):25;$('alankara-tempo').value=tempo;};
     $('alankara-practice').onclick=()=>running?stop('Stopped. Choose an alankara or play again.'):start();
     $('alankara-just-sing').onclick=()=>running?stop('Stopped. Choose an alankara or play again.'):start({justSing:true});
+    $('alankara-show-note').onchange=()=>{if(running&&activeJustSing)showNoteRecall=$('alankara-show-note').checked;else showNoteLearn=$('alankara-show-note').checked;host.classList.toggle('show-live-circle',$('alankara-show-note').checked);};
+    host.classList.toggle('show-live-circle',showNoteLearn);
     $('alankara-next').onclick=()=>{selected=(selected+1)%ALANKARAS.length;render();};
   }
   async function waitUntil(time,token){
@@ -260,7 +262,8 @@ export function createAlankaras({sound,getSettings,onSelection}){
       catch{if(token!==runId)return;}
       if(justSing&&!micActive)throw new Error('Allow microphone access to use Sing and receive feedback.');
       const beat=60/tempo,tolerance=({beginner:35,intermediate:25,advanced:15})[settings.level]||35,results=[];
-      running=true;host.classList.toggle('learn-mode',!justSing);activeButton.disabled=false;activeButton.textContent='Stop pattern';
+      activeJustSing=justSing;$('alankara-show-note').checked=justSing?showNoteRecall:showNoteLearn;
+      running=true;host.classList.toggle('learn-mode',!justSing);host.classList.toggle('show-live-circle',$('alankara-show-note').checked);activeButton.disabled=false;activeButton.textContent='Stop pattern';
       showLineWindow(0);
       $('alankara-stage').scrollIntoView({block:'center'});
       let recallStart=0,recallBeats=0;

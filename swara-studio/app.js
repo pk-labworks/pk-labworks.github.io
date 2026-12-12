@@ -1,12 +1,12 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraDisplay,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261211-9';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261211-5';
 import {createTools} from './tools.js?v=20261211-5';
-import {createPracticeSession} from './session.js?v=20261211-10';
-import {createSaraliVarasai} from './sarali.js?v=20261211-9';
-import {createAlankaras} from './alankara.js?v=20261211-9';
+import {createPracticeSession} from './session.js?v=20261212-2';
+import {createSaraliVarasai} from './sarali.js?v=20261212-2';
+import {createAlankaras} from './alankara.js?v=20261212-2';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261211-8';
-import {noteCircleDetailsMarkup} from './feedback-circles.js?v=20261211-9';
+import {noteCircleDetailsMarkup} from './feedback-circles.js?v=20261212-2';
 import {createRoundPicker} from './round-picker.js?v=20261212-1';
 import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261211-6';
 import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
@@ -45,7 +45,8 @@ try{
 let RAGA_NOTES=RAGAS[settings.raga].notes,SWARAS=practiceSwaras(RAGAS[settings.raga]);
 const swaraHz=(base,index)=>swaraHzFor(base,index,SWARAS);
 const scorePitch=(samples,targets,secondsPerNote,base,tolerance)=>scorePitchFor(samples,targets,secondsPerNote,base,tolerance,SWARAS,60);
-let step=1,mode='sing',reference=[0],targets=[0],responseTargets=[0],answers=[],roundStatus=null,phase='idle',attempt=1,exercise=1,controller=null,samples=[],view='practice',drone=false,animation=0,recordStart=0,lastSample=0,totalSeconds=60/25,pitchFillVoicedSeconds=0,pitchFillNote=-1,previewing=false,previewReturnPhase='idle',feedbackStop=null,tools=null,session=null,sarali=null,alankara=null,micBuffer=null;
+let step=1,mode='sing',reference=[0],targets=[0],responseTargets=[0],answers=[],roundStatus=null,phase='idle',attempt=1,exercise=1,controller=null,samples=[],view='practice',drone=false,animation=0,recordStart=0,lastSample=0,totalSeconds=60/25,pitchFillVoicedSeconds=0,pitchFillNote=-1,previewing=false,previewReturnPhase='idle',feedbackStop=null,tools=null,session=null,sarali=null,micBuffer=null;
+const showLiveNote={sing:false,memory:true};
 const titles={1:['THE FOUNDATIONS','One swara at a time.','Listen closely. Sing freely. Let your ear lead the way.'],2:['A STEP FORWARD','One note leads to another.','Hold two sounds in your mind, then find each swara.'],3:['MUSICAL MEMORY','Let three notes become one.','Listen for the shape of a phrase, then respond in order.']};
 const isIdentification=()=>mode==='name';
 const isMemory=()=>mode==='memory';
@@ -137,6 +138,9 @@ function renderExercise(newSequence=true){
   else $('exercise-title').after($('feedback'));
   document.querySelector('.practice-layout').classList.toggle('listening-only',concealed);
   document.querySelector('.practice-layout').classList.toggle('memory-mode',isMemory());
+  $('practice-show-note-label').hidden=concealed;
+  $('practice-show-note').checked=!!showLiveNote[mode];
+  document.querySelector('.practice-layout').classList.toggle('show-live-note',!!showLiveNote[mode]);
   styled('target-name',concealed?'?':swaraLabel(reference[0]));
   $('note-kicker').textContent=concealed?'HEAR SA FIRST':isMemory()?'FROM MEMORY':'YOUR REFERENCE';
   styled('target-western',concealed?senseOrder():isMemory()?'':noteReadout(reference[0]));
@@ -332,7 +336,7 @@ function finishResult(result,recording=null){
   const playback=isIdentification()?playbackButtons('Play your choices'):playbackButtons('Play what you sang',!!recording,{requestedLabel:'Play what is asked'});
   const weakNotes=result.details.map((detail,position)=>({detail,position})).filter(({detail})=>detail.accuracy<60);
   const weakMarkup=!result.identification&&weakNotes.length?`<p>Below 60%: ${weakNotes.map(({detail,position})=>`${responseTargets.length>1?`note ${position+1} `:''}${swaraLabel(detail.index)} (${detail.accuracy}%)`).join(', ')}.</p>`:'';
-  const circleMarkup=result.identification?'':noteCircleDetailsMarkup(result.details,(detail,position)=>`${result.details.length>1?`Note ${position+1} · `:''}${swaraLabel(detail.index)}`);
+  const circleMarkup=result.identification?'':noteCircleDetailsMarkup(result.details,(detail,position)=>`${result.details.length>1?`Note ${position+1} · `:''}${swaraLabel(detail.index)}`,{open:true});
     $('exercise-panel').classList.add('show-result');$('exercise-panel').classList.toggle('memory-result',isMemory());$('feedback').hidden=false;$('feedback').innerHTML=`<h3>${heading}</h3><p>${body}</p>${weakMarkup}${result.identification?`<div class="feedback-stat">Score: ${result.accuracy}%</div>`:`<div class="feedback-stat">Phrase score: ${result.accuracy}% · each swara needs at least 60%${!result.voiced?' · No reliable voice detected':''}</div>`}${entry?'<button class="secondary-button score-save-button" id="save-result-score">Save score</button>':''}${playback}${circleMarkup}<div class="result-notes">${result.details.map(d=>`<span>${swaraLabel(d.index)} · ${d.detected?d.accuracy+'%':'not heard'}${d.stability!==null&&d.stability!==undefined?' · '+Math.round(d.stability)+'¢ variation':''}</span>`).join('')}</div>${recallMarkup}<div class="feedback-actions"><button class="primary-button" id="next-exercise">Next exercise</button><button class="secondary-button" id="retry-exercise">${isMemory()?'Try again':'Listen & retry'}</button></div>`;
   highlightOctaveDots($('feedback'));
   if(playback)feedbackStop=attachFeedbackPlayback($('feedback'),{sound,playRequested:startAt=>scheduleFeedbackNotes(targets,startAt),playAnswer:isIdentification()?startAt=>scheduleFeedbackNotes(result.answers,startAt):null,recording,togetherAnswerDelay:isMemory()?referenceDuration():0,onError:()=>toast('The comparison could not play. Try again.')});
@@ -442,6 +446,7 @@ $('answer-undo').onclick=()=>{if(phase==='answer'&&answers.length){answers.pop()
 $('answer-clear').onclick=()=>{if(phase==='answer'&&answers.length){answers=[];updateAnswerEntry();}};
 $('answer-submit').onclick=submitAnswer;
 $('begin').onclick=()=>{if(phase==='result')attempt++;begin();};$('preview-note').onclick=preview;
+$('practice-show-note').onchange=event=>{showLiveNote[mode]=event.target.checked;document.querySelector('.practice-layout').classList.toggle('show-live-note',event.target.checked);};
 // Tabs follow standard keyboard behavior as well as pointer interaction.
 const tabs=[...document.querySelectorAll('[data-mode]')];tabs.forEach((b,i)=>{b.onclick=()=>{if(mode===b.dataset.mode)return;cancelExercise();mode=b.dataset.mode;attempt=1;samples=[];syncPath();renderExercise();if(mode==='sing')begin();};b.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const index=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[index].focus();tabs[index].click();}};});
 document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{cancelExercise();step=Number(b.dataset.step);mode='sing';attempt=1;samples=[];syncPath();renderExercise();showView('practice');begin();});

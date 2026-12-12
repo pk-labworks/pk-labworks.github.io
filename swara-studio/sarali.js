@@ -2,7 +2,7 @@ import {RAGAS,midiHz} from './music.js?v=20261211-9';
 import {selectionFields} from './selection.js?v=20261211-2';
 import {detectLivePitch} from './swara-live-core.js?v=20261211-5';
 import {liveReadoutMarkup,clearLiveReadout,showLiveReadout} from './live-readout.js?v=20261211-5';
-import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261211-9';
+import {scorePatternLine,shouldRetryPatternLine,lineFeedbackMarkup,patternSummaryMarkup} from './pattern-feedback.js?v=20261212-2';
 import {playbackButtons,attachFeedbackPlayback,linePlaybackSegments} from './feedback-playback.js?v=20261211-8';
 import {createLineRecordings} from './line-recordings.js?v=20261211-8';
 import {feedbackPauseSeconds} from './tempo-guide.js?v=20261127-8';
@@ -101,7 +101,7 @@ export function saraliTeachingGroups(beats){
 
 export function createSaraliVarasai({sound,getSettings,onSelection}){
   const host=document.getElementById('sarali-view');
-  let selected=0,tempo=25,running=false,runId=0,frame=0,micActive=false,micBuffer=null,previousMidi=null,feedbackStop=null;
+  let selected=0,tempo=25,running=false,runId=0,frame=0,micActive=false,micBuffer=null,previousMidi=null,feedbackStop=null,showNoteLearn=false,showNoteRecall=true,activeJustSing=false;
   const lineRecordings=createLineRecordings(sound);
   const $=id=>host.querySelector('#'+id);
   function showLineWindow(lineIndex){
@@ -138,7 +138,7 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
       <p class="sarali-instruction">Listen and Sing builds each line one note at a time, then in groups of two, four, and eight. Sing practices the whole pattern from memory with beat clicks.</p>
       <label class="sarali-tempo-label">Tempo (BPM) <input id="sarali-tempo" type="number" min="25" max="300" step="1" value="${tempo}"></label>
       <div class="sarali-picker" role="group" aria-label="Sarali Varasai patterns">${PATTERNS.map((_,i)=>`<button type="button" data-pattern="${i}" aria-pressed="${i===selected}">${String(i+1).padStart(2,'0')}</button>`).join('')}</div>
-      <div class="sarali-actions"><button id="sarali-practice" class="primary-button" type="button">Listen and Sing</button><button id="sarali-just-sing" class="secondary-button" type="button">Sing</button></div>
+      <div class="sarali-actions"><button id="sarali-practice" class="primary-button" type="button">Listen and Sing</button><button id="sarali-just-sing" class="secondary-button" type="button">Sing</button><label class="show-note-label"><input id="sarali-show-note" type="checkbox" aria-controls="sarali-pitch-circle" ${showNoteLearn?'checked':''}> Show note</label></div>
       <p id="sarali-status" class="session-status" role="status">Ready for pattern ${selected+1}.</p>
       <div id="sarali-stage" class="session-stage pattern-stage"><div class="session-stage-top"><span class="label">CURRENT SWARA</span><span id="sarali-count">${pattern.lines.length} lines</span></div><strong id="sarali-current">—</strong>
       <div class="sarali-score"><h2>Pattern ${String(selected+1).padStart(2,'0')}</h2>${pattern.lines.map((bars,line)=>`<div class="sarali-score-line" data-score-line="${line}"><span class="sarali-line-number">${line+1}</span>${bars.map((bar,barIndex)=>`<span class="sarali-bar">${bar.map((beat,beatIndex)=>`<span class="${beat.hold?'hold':''}" data-sarali-beat="${bars.slice(0,barIndex).reduce((sum,part)=>sum+part.length,0)+beatIndex}" aria-label="${beat.hold?'Hold previous swara':beat.label}">${beat.label}</span>`).join('')}</span>`).join('')}</div>`).join('')}</div>
@@ -153,6 +153,8 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
     $('sarali-tempo').onchange=()=>{const value=Number($('sarali-tempo').value);tempo=Number.isInteger(value)?Math.max(25,Math.min(300,value)):25;$('sarali-tempo').value=tempo;};
     $('sarali-practice').onclick=()=>running?stop('Stopped. Choose a pattern or play again.'):start();
     $('sarali-just-sing').onclick=()=>running?stop('Stopped. Choose a pattern or play again.'):start({justSing:true});
+    $('sarali-show-note').onchange=()=>{if(running&&activeJustSing)showNoteRecall=$('sarali-show-note').checked;else showNoteLearn=$('sarali-show-note').checked;host.classList.toggle('show-live-circle',$('sarali-show-note').checked);};
+    host.classList.toggle('show-live-circle',showNoteLearn);
   }
   async function waitUntil(time,token){
     const deadline=performance.now()+Math.max(0,time-sound.ctx.currentTime)*1000+3000;
@@ -235,7 +237,8 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
       const steps=justSing
         ?lines.map((beats,lineIndex)=>({lineIndex,beats,startBeat:0,size:8,part:1,parts:1}))
         :lines.flatMap((beats,lineIndex)=>saraliTeachingGroups(beats).map(group=>({lineIndex,...group})));
-      running=true;host.classList.toggle('learn-mode',!justSing);activeButton.disabled=false;activeButton.textContent='Stop pattern';
+      activeJustSing=justSing;$('sarali-show-note').checked=justSing?showNoteRecall:showNoteLearn;
+      running=true;host.classList.toggle('learn-mode',!justSing);host.classList.toggle('show-live-circle',$('sarali-show-note').checked);activeButton.disabled=false;activeButton.textContent='Stop pattern';
       showLineWindow(0);
       $('sarali-stage').scrollIntoView({block:'nearest'});
       let recallStart=0,recallBeats=0;

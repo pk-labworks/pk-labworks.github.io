@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Swara Studio release 2026-12-12 nearby swara groups -->
+<!-- Swara Studio release 2026-12-12 optional live and visible result circles -->
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,8 +8,8 @@
   <meta name="description" content="Practice Carnatic swaras, develop your ear, and see your singing in real time. A personal music practice studio.">
   <title>Swara Studio — Listen. Sing. Find your pitch.</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261211-10">
-  <script type="module" src="app.js?v=20261212-1"></script>
+  <link rel="stylesheet" href="styles.css?v=20261212-2">
+  <script type="module" src="app.js?v=20261212-2"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to practice</a>
@@ -53,7 +53,7 @@
             <div class="note-stage" id="note-stage"><div class="sound-orbit" aria-hidden="true"><svg viewBox="0 0 230 230"><circle cx="115" cy="115" r="109"/><circle cx="115" cy="115" r="91"/><circle cx="115" cy="115" r="73"/><path d="M1 115h27m174 0h27M115 1v27m0 174v27"/></svg></div><div class="recall-fill" id="recall-fill" role="progressbar" aria-label="Pitch feedback for the current swara" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="No singing detected"><div id="pitch-fill-segments" class="pitch-fill-segments" aria-hidden="true"></div></div><div class="reference-note"><span class="note-kicker" id="note-kicker">YOUR REFERENCE</span><strong id="target-name">Sa</strong><span id="target-western">G♯3 · 207.65 Hz</span><span id="pitch-feedback-state" class="pitch-feedback-state"></span></div></div>
             <div class="sequence" id="sequence" hidden></div>
             <div class="phase-strip"><span class="phase-dot" id="phase-dot"></span><span id="phase-label">A quiet breath, then begin.</span><span class="phase-time" id="phase-time"></span></div>
-            <div class="exercise-actions"><button id="preview-note" class="secondary-button" aria-label="Play the swara"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8v4h3l4 3V5L6 8H3zM13 6c3 2 3 6 0 8M15 3c5 4 5 10 0 14"/></svg><span>Play</span></button><button id="begin" class="primary-button"><span>Listen and Sing</span></button></div>
+            <div class="exercise-actions"><button id="preview-note" class="secondary-button" aria-label="Play the swara"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8v4h3l4 3V5L6 8H3zM13 6c3 2 3 6 0 8M15 3c5 4 5 10 0 14"/></svg><span>Play</span></button><button id="begin" class="primary-button"><span>Listen and Sing</span></button><label id="practice-show-note-label" class="show-note-label"><input id="practice-show-note" type="checkbox" aria-controls="recall-fill"> Show note</label></div>
             <div id="answer-options" class="answer-options" hidden aria-label="Name the swaras in order"></div>
             <div id="answer-controls" class="answer-controls" hidden><button id="answer-undo" class="secondary-button" type="button" disabled>Undo last</button><button id="answer-clear" class="secondary-button" type="button" disabled>Clear all</button><button id="answer-submit" class="primary-button" type="button" disabled>Check answer</button></div>
             <div class="panel-foot"><span id="duration-caption">25 BPM · one beat per swara</span></div>
@@ -68,7 +68,7 @@
     </main>
   </div>
   <dialog id="settings-dialog"><form method="dialog"><div class="dialog-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Practice settings</h2></div><button class="icon-button dialog-close" aria-label="Close settings" value="cancel">✕</button></div><p class="dialog-description">A comfortable starting note makes room for better listening.</p><label for="shruthi-select">Base shruthi <span>Your Sa</span></label><select id="shruthi-select"></select><label for="raga-select">Raga</label><select id="raga-select"></select><p class="field-note">Practice notes and naming choices follow the selected raga. Explore their scales in the Swara library.</p><label for="level-select">Difficulty</label><select id="level-select"><option value="beginner">Beginner · ±35 cents</option><option value="intermediate">Intermediate · ±25 cents</option><option value="advanced">Advanced · ±15 cents</option></select><label class="settings-check" for="show-note-callouts"><input id="show-note-callouts" type="checkbox" checked> Show note callouts during practice</label><p class="field-note">Turn this off to hide the target and detected note names. Phrase notation and score feedback stay visible.</p><button id="settings-save" value="save" class="primary-button full-width">Save settings</button></form></dialog>
-  <dialog id="help-dialog"><form method="dialog"><div class="dialog-heading"><div><p class="eyebrow">WELCOME TO SWARA STUDIO</p><h2>Make space for a note.</h2></div><button class="icon-button" aria-label="Close guide">✕</button></div><div class="help-steps"><p><strong>01 &nbsp; Settle into your shruthi.</strong>Choose a comfortable base shruthi in Practice settings. You can change your Sa anytime.</p><p><strong>02 &nbsp; Listen, then sing.</strong>Use headphones and a quiet room. Begin practice, allow the microphone, and follow the prompts.</p><p><strong>03 &nbsp; Review your singing.</strong>Learn shows your score after you sing. Open the note circles in feedback to see where your pitch was in tune, sharp, or flat.</p></div><p class="privacy-note">Your microphone is used for pitch feedback and singing practice when you start them. Recordings and pitch analysis stay in this browser. Progress is saved on this device.</p><button class="primary-button full-width">Let’s practice</button></form></dialog>
+  <dialog id="help-dialog"><form method="dialog"><div class="dialog-heading"><div><p class="eyebrow">WELCOME TO SWARA STUDIO</p><h2>Make space for a note.</h2></div><button class="icon-button" aria-label="Close guide">✕</button></div><div class="help-steps"><p><strong>01 &nbsp; Settle into your shruthi.</strong>Choose a comfortable base shruthi in Practice settings. You can change your Sa anytime.</p><p><strong>02 &nbsp; Listen, then sing.</strong>Use headphones and a quiet room. Begin practice, allow the microphone, and follow the prompts.</p><p><strong>03 &nbsp; Review your singing.</strong>Use Show note to see the circle while singing. Feedback shows where your pitch was in tune, sharp, or flat.</p></div><p class="privacy-note">Your microphone is used for pitch feedback and singing practice when you start them. Recordings and pitch analysis stay in this browser. Progress is saved on this device.</p><button class="primary-button full-width">Let’s practice</button></form></dialog>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

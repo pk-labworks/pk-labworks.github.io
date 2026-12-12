@@ -22,7 +22,7 @@ function noteCircleMarkup(detail,label){
   return `<div class="feedback-note-cell"><div class="feedback-note-circle" role="img" aria-label="${escapeHtml(label)}: ${score}% score; green in tune, red sharp, blue flat, gray not sustained" style="background:conic-gradient(#8bc996 0 ${a},#e88c84 ${a} ${b},#8fb9e6 ${b} ${c},#eef3e9 ${c} 100%)"><span>${score}%</span></div><strong>${escapeHtml(label)}</strong></div>`;
 }
 
-export function noteCircleDetailsMarkup(details,labelFor,{title='Show note circles'}={}){
+export function noteCircleDetailsMarkup(details,labelFor,{title='Note circles',open=false}={}){
   if(!details?.length)return '';
-  return `<details class="feedback-circle-details"><summary>${escapeHtml(title)}</summary><p>Green: in tune · Red: sharp · Blue: flat · Gray: not sustained</p><div class="feedback-circle-grid">${details.map((detail,index)=>noteCircleMarkup(detail,labelFor(detail,index))).join('')}</div></details>`;
+  return `<details class="feedback-circle-details"${open?' open':''}><summary>${escapeHtml(title)}</summary><p>Green: in tune · Red: sharp · Blue: flat · Gray: not sustained</p><div class="feedback-circle-grid">${details.map((detail,index)=>noteCircleMarkup(detail,labelFor(detail,index))).join('')}</div></details>`;
 }
