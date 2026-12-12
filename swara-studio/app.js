@@ -7,7 +7,7 @@ import {createAlankaras} from './alankara.js?v=20261211-9';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261211-8';
 import {noteCircleDetailsMarkup} from './feedback-circles.js?v=20261211-9';
-import {createRoundPicker} from './round-picker.js?v=20261206-3';
+import {createRoundPicker} from './round-picker.js?v=20261212-1';
 import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261211-6';
 import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
 const $=id=>document.getElementById(id);
@@ -120,7 +120,7 @@ function chooseExercise(){
   const notes=availableIndices().sort((a,b)=>SWARAS[a].offset-SWARAS[b].offset);
   const sequential=step===1&&settings.sequential;
   const key=JSON.stringify([step,mode,settings.raga,settings.base,settings.ranges[step],sequential]);
-  roundStatus=roundPicker.next(key,notes,step,{sequential});
+  roundStatus=roundPicker.next(key,notes,step,{sequential,maxSpan:step>1?7:null,positionOf:index=>SWARAS[index].offset});
   targets=roundStatus.notes;
   reference=[...targets];
 }
