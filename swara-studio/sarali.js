@@ -10,7 +10,6 @@ import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261211-2';
 import {bestLineAttempts,summarizeLineScores} from './score-summary.js?v=20261206-1';
 import {recordScore,saveLongTermScore} from './score-journal.js?v=20261206-3';
 import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
-import {createRecallStart} from './recall-start.js?v=20261213-1';
 
 // The source lesson uses seven scale degrees. In five-note ragas, omitted
 // swaras move their beats to the end of each line so Aadi taalam stays intact.
@@ -102,7 +101,6 @@ export function saraliTeachingGroups(beats){
 
 export function createSaraliVarasai({sound,getSettings,onSelection}){
   const host=document.getElementById('sarali-view');
-  const recallStartCue=createRecallStart();
   let selected=0,tempo=25,running=false,runId=0,frame=0,micActive=false,micBuffer=null,previousMidi=null,feedbackStop=null,showNoteLearn=false,showNoteRecall=true,activeJustSing=false;
   const lineRecordings=createLineRecordings(sound);
   const $=id=>host.querySelector('#'+id);
@@ -114,7 +112,7 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
     });
   }
   function stop(message='',preserveRecordings=false){
-    runId++;running=false;recallStartCue.cancel();host.classList.remove('learn-mode');cancelAnimationFrame(frame);frame=0;
+    runId++;running=false;host.classList.remove('learn-mode');cancelAnimationFrame(frame);frame=0;
     feedbackStop?.();feedbackStop=null;sound.finishRecording();
     if(!preserveRecordings)lineRecordings.clear();
     if(micActive){sound.releaseMic();micActive=false;micBuffer=null;}
@@ -137,10 +135,10 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
     host.innerHTML=`<div class="session-heading"><p class="eyebrow">LEARNING PATH · 03</p><h1>Sarali Varasai.</h1></div>
       <div class="sarali-panel"><div class="sarali-top">${selectionFields('sarali',settings)}</div>
       <p class="sarali-scale">${raga.notes.map(note=>note.variant).join(' &nbsp; ')}</p>
-      <p class="sarali-instruction">Listen and Sing builds each line one note at a time, then in groups of two, four, and eight. For Sing, press Start when you are ready; beat clicks keep the set tempo.</p>
+      <p class="sarali-instruction">Listen and Sing builds each line one note at a time, then in groups of two, four, and eight. Sing starts with Ready, Go, then keeps beat clicks at the set tempo.</p>
       <label class="sarali-tempo-label">Tempo (BPM) <input id="sarali-tempo" type="number" min="25" max="300" step="1" value="${tempo}"></label>
       <div class="sarali-picker" role="group" aria-label="Sarali Varasai patterns">${PATTERNS.map((_,i)=>`<button type="button" data-pattern="${i}" aria-pressed="${i===selected}">${String(i+1).padStart(2,'0')}</button>`).join('')}</div>
-      <div class="sarali-actions"><button id="sarali-practice" class="primary-button" type="button">Listen and Sing</button><button id="sarali-just-sing" class="secondary-button" type="button">Sing</button><button id="sarali-recall-start" class="primary-button" type="button" hidden>Start</button><label class="show-note-label"><input id="sarali-show-note" type="checkbox" aria-controls="sarali-pitch-circle" ${showNoteLearn?'checked':''}> Show note</label></div>
+      <div class="sarali-actions"><button id="sarali-practice" class="primary-button" type="button">Listen and Sing</button><button id="sarali-just-sing" class="secondary-button" type="button">Sing</button><label class="show-note-label"><input id="sarali-show-note" type="checkbox" aria-controls="sarali-pitch-circle" ${showNoteLearn?'checked':''}> Show note</label></div>
       <p id="sarali-status" class="session-status" role="status">Ready for pattern ${selected+1}.</p>
       <div id="sarali-stage" class="session-stage pattern-stage"><div class="session-stage-top"><span class="label">CURRENT SWARA</span><span id="sarali-count">${pattern.lines.length} lines</span></div><strong id="sarali-current">—</strong>
       <div class="sarali-score"><h2>Pattern ${String(selected+1).padStart(2,'0')}</h2>${pattern.lines.map((bars,line)=>`<div class="sarali-score-line" data-score-line="${line}"><span class="sarali-line-number">${line+1}</span>${bars.map((bar,barIndex)=>`<span class="sarali-bar">${bar.map((beat,beatIndex)=>`<span class="${beat.hold?'hold':''}" data-sarali-beat="${bars.slice(0,barIndex).reduce((sum,part)=>sum+part.length,0)+beatIndex}" aria-label="${beat.hold?'Hold previous swara':beat.label}">${beat.label}</span>`).join('')}</span>`).join('')}</div>`).join('')}</div>
@@ -245,14 +243,12 @@ export function createSaraliVarasai({sound,getSettings,onSelection}){
       $('sarali-stage').scrollIntoView({block:'nearest'});
       let recallStart=0,recallBeats=0;
       if(justSing){
-        $('sarali-status').textContent=`Press Start when you are ready to sing at ${tempo} BPM.`;
-        $('sarali-count').textContent='Recall · press Start';
-        await recallStartCue.wait($('sarali-recall-start'));
-        if(token!==runId)return;
-        await sound.unlock();
-        if(token!==runId)return;
-        recallStart=sound.ctx.currentTime+.06;
-        sound.scheduleClickTrack(recallStart,beat,lines.reduce((sum,line)=>sum+line.length,0),0);
+        const countAt=sound.ctx.currentTime+.1;
+        recallStart=sound.scheduleClickTrack(countAt,beat,lines.reduce((sum,line)=>sum+line.length,0),2);
+        $('sarali-status').textContent=`Ready, go, then sing every line at ${tempo} BPM.`;
+        $('sarali-count').textContent='Two-beat start · Recall';
+        await waitUntil(countAt,token);$('sarali-current').textContent='Ready';
+        await waitUntil(countAt+beat,token);$('sarali-current').textContent='Go';
         await waitUntil(recallStart,token);sound.startRecording();
       }
       for(let stepIndex=0;stepIndex<steps.length;stepIndex++){
