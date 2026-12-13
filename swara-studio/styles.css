@@ -606,3 +606,5 @@ body.hide-note-callouts :is(#session-view,#sarali-view,#alankara-view) .line-liv
 
 .session-identify-replay{grid-column:1/-1;display:flex;margin-bottom:3px}
 .session-identify-replay .secondary-button{height:36px}
+
+.session-result-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
