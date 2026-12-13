@@ -10,6 +10,7 @@ import {noteWindows,setPitchCircleNote} from './pitch-circle.js?v=20261211-2';
 import {bestLineAttempts,summarizeLineScores} from './score-summary.js?v=20261206-1';
 import {recordScore,saveLongTermScore} from './score-journal.js?v=20261206-3';
 import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
+import {createRecallStart} from './recall-start.js?v=20261213-1';
 
 const rows=text=>text.trim().split('\n').map(line=>line.trim());
 export const ALANKARAS=[
@@ -134,6 +135,7 @@ export function alankaraPattern(ragaId,index){
 
 export function createAlankaras({sound,getSettings,onSelection}){
   const host=document.getElementById('alankara-view');
+  const recallStartCue=createRecallStart();
   const $=id=>host.querySelector(`#${id}`);
   let selected=0,tempo=25,running=false,runId=0,frame=0,micActive=false,micBuffer=null,previousMidi=null,lastMicSample=0,lastVoiceAt=0,feedbackStop=null,showNoteLearn=false,showNoteRecall=true,activeJustSing=false;
   const lineRecordings=createLineRecordings(sound);
@@ -146,7 +148,7 @@ export function createAlankaras({sound,getSettings,onSelection}){
     });
   }
   function stop(message='',preserveRecordings=false){
-    runId++;running=false;host.classList.remove('learn-mode');cancelAnimationFrame(frame);frame=0;
+    runId++;running=false;recallStartCue.cancel();host.classList.remove('learn-mode');cancelAnimationFrame(frame);frame=0;
     feedbackStop?.();feedbackStop=null;sound.finishRecording();
     if(!preserveRecordings)lineRecordings.clear();
     sound.stopNotes();
@@ -169,11 +171,11 @@ export function createAlankaras({sound,getSettings,onSelection}){
     host.innerHTML=`<div class="session-heading"><p class="eyebrow">LEARNING PATH · 04</p><h1>Alankaras.</h1></div>
       <div class="sarali-panel alankara-panel"><div class="sarali-top">${selectionFields('alankara',settings)}</div>
       <p class="sarali-scale">${raga.notes.map(note=>note.variant).join(' &nbsp; ')}</p>
-      <p class="sarali-instruction">Listen and Sing plays each line first. Sing starts with Ready, Go, then keeps beat clicks at the set tempo through every line.</p>
+      <p class="sarali-instruction">Listen and Sing plays each line first. For Sing, press Start when you are ready; beat clicks keep the set tempo through every line.</p>
       <label class="sarali-tempo-label">Tempo (BPM) <input id="alankara-tempo" type="number" min="25" max="300" step="1" value="${tempo}"></label>
       <div class="alankara-picker" role="group" aria-label="Alankara patterns">${ALANKARAS.map((item,i)=>`<button type="button" data-alankara="${i}" aria-pressed="${i===selected}"><span>${String(i+1).padStart(2,'0')}</span><strong>${item.short}</strong></button>`).join('')}</div>
       <div class="alankara-meta"><strong>${pattern.name}</strong><span>${pattern.beats} beats · ${pattern.groups.join(' + ')}</span></div>
-      <div class="sarali-actions"><button id="alankara-practice" class="primary-button" type="button">Listen and Sing</button><button id="alankara-just-sing" class="secondary-button" type="button">Sing</button><button id="alankara-next" class="secondary-button" type="button" hidden>Next alankara</button><label class="show-note-label"><input id="alankara-show-note" type="checkbox" aria-controls="alankara-pitch-circle" ${showNoteLearn?'checked':''}> Show note</label></div>
+      <div class="sarali-actions"><button id="alankara-practice" class="primary-button" type="button">Listen and Sing</button><button id="alankara-just-sing" class="secondary-button" type="button">Sing</button><button id="alankara-recall-start" class="primary-button" type="button" hidden>Start</button><button id="alankara-next" class="secondary-button" type="button" hidden>Next alankara</button><label class="show-note-label"><input id="alankara-show-note" type="checkbox" aria-controls="alankara-pitch-circle" ${showNoteLearn?'checked':''}> Show note</label></div>
       <p id="alankara-status" class="session-status" role="status">Ready for pattern ${selected+1}.</p>
       <div id="alankara-stage" class="session-stage pattern-stage"><div class="session-stage-top"><span class="label">CURRENT SWARA</span><span id="alankara-count">${pattern.lines.length} lines</span></div><strong id="alankara-current">—</strong>
       <div class="sarali-score alankara-score"><h2>Pattern ${String(selected+1).padStart(2,'0')}</h2>${pattern.lines.map((bars,lineIndex)=>`<div class="sarali-score-line" data-alankara-line="${lineIndex}"><span class="sarali-line-number">${lineIndex+1}</span>${bars.map((bar,barIndex)=>`<span class="sarali-bar">${bar.map((beat,beatIndex)=>`<span class="${beat.hold?'hold':''}" data-alankara-beat="${bars.slice(0,barIndex).reduce((sum,part)=>sum+part.length,0)+beatIndex}" aria-label="${beat.hold?'Hold previous swara':beat.label}">${beat.label}</span>`).join('')}</span>`).join('')}</div>`).join('')}</div>
@@ -268,12 +270,14 @@ export function createAlankaras({sound,getSettings,onSelection}){
       $('alankara-stage').scrollIntoView({block:'center'});
       let recallStart=0,recallBeats=0;
       if(justSing){
-        const countAt=sound.ctx.currentTime+.1;
-        recallStart=sound.scheduleClickTrack(countAt,beat,lines.reduce((sum,line)=>sum+line.length,0),2);
-        $('alankara-status').textContent=`Ready, go, then sing every line at ${tempo} BPM.`;
-        $('alankara-count').textContent='Two-beat start · Recall';
-        await waitUntil(countAt,token);$('alankara-current').textContent='Ready';
-        await waitUntil(countAt+beat,token);$('alankara-current').textContent='Go';
+        $('alankara-status').textContent=`Press Start when you are ready to sing at ${tempo} BPM.`;
+        $('alankara-count').textContent='Recall · press Start';
+        await recallStartCue.wait($('alankara-recall-start'));
+        if(token!==runId)return;
+        await sound.unlock();
+        if(token!==runId)return;
+        recallStart=sound.ctx.currentTime+.06;
+        sound.scheduleClickTrack(recallStart,beat,lines.reduce((sum,line)=>sum+line.length,0),0);
         await waitUntil(recallStart,token);sound.startRecording();
       }
       for(let lineIndex=0;lineIndex<lines.length;lineIndex++){
