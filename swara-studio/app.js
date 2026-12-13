@@ -1,7 +1,7 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraDisplay,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261211-9';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261211-5';
 import {createTools} from './tools.js?v=20261211-5';
-import {createPracticeSession} from './session.js?v=20261212-2';
+import {createPracticeSession} from './session.js?v=20261213-1';
 import {createSaraliVarasai} from './sarali.js?v=20261212-2';
 import {createAlankaras} from './alankara.js?v=20261212-2';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261211-2';
@@ -83,9 +83,9 @@ function setPhase(next,label,time=''){
   $('begin').innerHTML=busy()
     ?'<span>Stop practice</span><span aria-hidden="true">■</span>'
     :`<span>${isIdentification()?(next==='result'?'Try again':'Listen'):isMemory()?singButtonLabel():'Listen and Sing'}</span>`;
-  const playLabel=next==='reference'?'Stop':'Play';
+  const playLabel=next==='reference'?'Stop':isIdentification()&&next==='answer'?'Play again':'Play';
   $('preview-note').querySelector('span').textContent=playLabel;
-  $('preview-note').setAttribute('aria-label',next==='reference'?'Stop playing the swaras':`Play the ${targets.length===1?'swara':'swaras'}`);
+  $('preview-note').setAttribute('aria-label',next==='reference'?'Stop playing the swaras':isIdentification()&&next==='answer'?'Play the reference again':`Play the ${targets.length===1?'swara':'swaras'}`);
   $('preview-note').hidden=isMemory()||isIdentification()&&next!=='answer'&&next!=='reference'||mode==='sing'&&next!=='reference'&&next!=='result';
   $('answer-controls').hidden=next!=='answer';
   $('settings-open').disabled=busy();
