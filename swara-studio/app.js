@@ -1,19 +1,21 @@
 import {RAGA_LIST,RAGAS,DEFAULT_RAGA,practiceSwaras,swaraDisplay,swaraHz as swaraHzFor,centsBetween,noteName,scorePitch as scorePitchFor,SoundEngine} from './music.js?v=20261211-9';
 import {detectLivePitch,livePitchReading} from './swara-live-core.js?v=20261211-5';
 import {createTools} from './tools.js?v=20261211-5';
-import {createPracticeSession} from './session.js?v=20261213-2';
-import {createSaraliVarasai} from './sarali.js?v=20261212-2';
-import {createAlankaras} from './alankara.js?v=20261212-2';
+import {createPracticeSession} from './session.js?v=20261213-3';
+import {createSaraliVarasai} from './sarali.js?v=20261213-1';
+import {createAlankaras} from './alankara.js?v=20261213-1';
 import {selectionFields,ragaOptions,SHRUTHIS} from './selection.js?v=20261211-2';
 import {playbackButtons,attachFeedbackPlayback} from './feedback-playback.js?v=20261211-8';
 import {noteCircleDetailsMarkup} from './feedback-circles.js?v=20261212-2';
 import {createRoundPicker} from './round-picker.js?v=20261212-1';
 import {SCORE_WINDOW_MS,LONG_TERM_LIMIT,readScoreJournal,readLongTermScores,saveLongTermScore,scoreIdentity,progressJournalMarkup} from './score-journal.js?v=20261211-6';
 import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
+import {createRecallStart} from './recall-start.js?v=20261213-1';
 const $=id=>document.getElementById(id);
 const styled=(id,value)=>setOctaveText($(id),value);
 const sound=new SoundEngine();
 const roundPicker=createRoundPicker();
+const recallStartCue=createRecallStart();
 const defaultRanges=()=>Object.fromEntries([1,2,3].map(step=>[step,{lower:false,upper:false}]));
 const readRanges=value=>Object.fromEntries([1,2,3].map(step=>[step,{lower:value?.[step]?.lower===true,upper:value?.[step]?.upper===true}]));
 const defaults={base:56,raga:DEFAULT_RAGA,level:'beginner',duration:'3',tempo:25,ranges:defaultRanges(),sequential:false,showNoteCallouts:true};
@@ -80,19 +82,22 @@ function setPhase(next,label,time=''){
   $('phase-dot').classList.toggle('active',busy()&&phase!=='answer');
   $('note-stage').classList.toggle('playing',next==='reference');
   $('note-stage').classList.toggle('recording',next==='recording');
-  $('begin').innerHTML=busy()
+  $('begin').innerHTML=next==='ready'
+    ?'<span>Start</span>'
+    :busy()
     ?'<span>Stop practice</span><span aria-hidden="true">■</span>'
     :`<span>${isIdentification()?(next==='result'?'Try again':'Listen'):isMemory()?singButtonLabel():'Listen and Sing'}</span>`;
-  const playLabel=next==='reference'?'Stop':isIdentification()&&next==='answer'?'Play again':'Play';
+  const playLabel=next==='ready'?'Cancel':next==='reference'?'Stop':isIdentification()&&next==='answer'?'Play again':'Play';
   $('preview-note').querySelector('span').textContent=playLabel;
-  $('preview-note').setAttribute('aria-label',next==='reference'?'Stop playing the swaras':isIdentification()&&next==='answer'?'Play the reference again':`Play the ${targets.length===1?'swara':'swaras'}`);
-  $('preview-note').hidden=isMemory()||isIdentification()&&next!=='answer'&&next!=='reference'||mode==='sing'&&next!=='reference'&&next!=='result';
+  $('preview-note').querySelector('svg').hidden=next==='ready';
+  $('preview-note').setAttribute('aria-label',next==='ready'?'Cancel Recall':next==='reference'?'Stop playing the swaras':isIdentification()&&next==='answer'?'Play the reference again':`Play the ${targets.length===1?'swara':'swaras'}`);
+  $('preview-note').hidden=isMemory()&&next!=='ready'||isIdentification()&&next!=='answer'&&next!=='reference'||mode==='sing'&&next!=='reference'&&next!=='result';
   $('answer-controls').hidden=next!=='answer';
   $('settings-open').disabled=busy();
   document.querySelectorAll('#practice-selection select').forEach(select=>select.disabled=busy());
   document.querySelectorAll('#octave-options input').forEach(input=>input.disabled=busy());
   $('practice-tempo').disabled=busy();
-  $('preview-note').disabled=busy()&&phase!=='reference'&&phase!=='answer';
+  $('preview-note').disabled=busy()&&phase!=='reference'&&phase!=='answer'&&phase!=='ready';
 }
 function updateConfig(){
   $('practice-selection').innerHTML=selectionFields('practice',settings);
@@ -220,6 +225,7 @@ async function playReferences(indices,signal,conceal=false){
   }
 }
 async function preview(){
+  if(phase==='ready'){cancelExercise();return;}
   if(phase==='reference'&&!previewing){cancelExercise();return;}
   if(previewing){sound.stopNotes();controller?.abort();previewing=false;setPhase(previewReturnPhase,previewReturnPhase==='answer'?answerPrompt():idlePrompt());return;}
   if(busy()&&phase!=='answer')return;
@@ -256,9 +262,15 @@ async function begin(){
       throwIfAborted(signal);
       styled('target-name',swaraLabel(targets[0]));
       styled('target-western','');
+      setPhase('ready','Press Start when you are ready to sing.');
+      await recallStartCue.wait($('begin'),{hideAfter:false});
+      throwIfAborted(signal);
+      await sound.unlock();
+      throwIfAborted(signal);
+      sound.scheduleClickTrack(sound.ctx.currentTime+.06,beatSeconds(),responseTargets.length,0);
+      await wait(60,signal);
     }
     setPhase('recording',settings.showNoteCallouts?`Sing ${swaraLabel(responseTargets[0])}.`:isMemory()?'Sing from memory.':'Sing the note you heard.');$('note-kicker').textContent=isMemory()?'SING FROM MEMORY':'YOUR TURN TO SING';
-    if(isMemory())sound.scheduleClickTrack(sound.ctx.currentTime,beatSeconds(),responseTargets.length,0);
     sound.startRecording();recordStart=performance.now();
     captureFrame();await wait(totalSeconds*1000,signal);cancelAnimationFrame(animation);animation=0;
     const recording=await sound.finishRecording();sound.releaseMic();
@@ -281,7 +293,7 @@ function captureFrame(){
   [...$('sequence').children].forEach((el,i)=>el.classList.toggle('current',current===i));animation=requestAnimationFrame(captureFrame);
 }
 function cancelExercise(){
-  controller?.abort();stopComparison();cancelAnimationFrame(animation);sound.stopNotes();sound.finishRecording();sound.releaseMic();previewing=false;
+  controller?.abort();recallStartCue.cancel();stopComparison();cancelAnimationFrame(animation);sound.stopNotes();sound.finishRecording();sound.releaseMic();previewing=false;
   $('note-kicker').textContent=isIdentification()?'HEAR SA FIRST':isMemory()?'FROM MEMORY':'YOUR REFERENCE';
   styled('target-name',isIdentification()?'?':swaraLabel(targets[0]));
   styled('target-western',isIdentification()?senseOrder():isMemory()?'':noteReadout(targets[0]));
