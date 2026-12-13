@@ -370,13 +370,14 @@ export function createPracticeSession({sound,getSettings,onSelection}){
     const scoreEntry={time:Date.now(),id:phraseExerciseId({source:state.source,savedId:state.savedId,notes:state.notes,warmupPatterns:WARMUP_PATTERNS})+(oneLine?':recall-one':''),label:(warmup?`${WARMUP_TITLE} · ${pattern?.shortLabel||'Sa–Pa–Sa'}`:state.name.trim()||'Build your own phrases')+(oneLine?' · One line':''),raga:state.raga,base:state.base,mode:justSing?'Recall':'Learn',tempo:state.tempo,level:getSettings().level,score};
     const saved=recordScore(scoreEntry,scoreEntry.time);
     const summaryCircles=noteCircleDetailsMarkup(best.map(line=>summaryCircleDetail(line.details,line.score)),(_,index)=>`Line ${oneLine?lineNumber:index+1}`,{title:'Line note circles',open:true});
-    hostResults.innerHTML=`<h2>${oneLine?`Line ${lineNumber}`:'Session'} score: ${score}%</h2><p>${oneLine?'One attempt on this line':justSing?'One attempt on each line':'Best attempt on each line'} · pitch within ±${tolerance} cents of the target.</p>${oneLine?'':lineScoreSummaryMarkup(lineScores)}${summaryCircles}${saved?'<button class="secondary-button score-save-button" type="button" data-save-current-score>Save score</button>':'<p class="field-note">This score could not be saved on this device.</p>'}<div class="session-result-lines">${best.map((line,index)=>{
+    hostResults.innerHTML=`<h2>${oneLine?`Line ${lineNumber}`:'Session'} score: ${score}%</h2><p>${oneLine?'One attempt on this line':justSing?'One attempt on each line':'Best attempt on each line'} · pitch within ±${tolerance} cents of the target.</p>${oneLine?'<div class="session-result-actions"><button id="session-recall-line-retry" class="primary-button" type="button">Try again</button></div>':lineScoreSummaryMarkup(lineScores)}${summaryCircles}${saved?'<button class="secondary-button score-save-button" type="button" data-save-current-score>Save score</button>':'<p class="field-note">This score could not be saved on this device.</p>'}<div class="session-result-lines">${best.map((line,index)=>{
       const weak=line.details.map((note,position)=>({note,position})).filter(({note})=>note.score<60);
       return `<div class="session-result-line"><div class="session-result-heading"><strong>Line ${oneLine?lineNumber:index+1}: ${line.score}%</strong><span>${results[index].attempts.length} ${results[index].attempts.length===1?'attempt':'attempts'}${weak.length?` · ${weak.length} ${weak.length===1?'note needs':'notes need'} practice`:' · Well done'}</span></div>${weak.length?`<ul class="session-note-reasons">${weak.map(({note,position})=>`<li><span>Beat ${position+1} · ${swaraLabel(notes[note.index])} · ${note.score}%</span><span>${note.reason}</span></li>`).join('')}</ul>`:''}${playbackButtons('Play what you sang',justSing?!!recording:!!learnedRecordings[index],{line:index,requestedLabel:'Play what is asked'})}${noteCircleDetailsMarkup(line.details,(note,position)=>`Beat ${position+1} · ${swaraLabel(notes[note.index])}`)}</div>`;
-    }).join('')}</div><p class="session-guidance">${weakLines.length?`Practice ${weakLines.length===1?'line':'lines'} ${weakLines.join(', ')} again, focusing on the notes listed above.`:'All lines reached 60%. Keep practicing at a comfortable tempo.'}</p>${justSing&&weakLines.length?'<button id="session-guided-retry" class="primary-button" type="button">Learn</button>':''}`;
+    }).join('')}</div><p class="session-guidance">${weakLines.length?`Practice ${weakLines.length===1?'line':'lines'} ${weakLines.join(', ')} again, focusing on the notes listed above.`:'All lines reached 60%. Keep practicing at a comfortable tempo.'}</p>${justSing&&weakLines.length?'<div class="session-result-actions"><button id="session-guided-retry" class="secondary-button" type="button">Learn</button></div>':''}`;
     highlightOctaveDots(hostResults);
     hostResults.querySelector('[data-save-current-score]')?.addEventListener('click',event=>{if(saveLongTermScore(scoreEntry)){event.currentTarget.textContent='Saved';event.currentTarget.disabled=true;}else setError('Score could not be saved on this device.');});
     feedbackStop=attachFeedbackPlayback(hostResults,{sound,playRequestedLine:(index,startAt)=>playRequestedLine(lines[index],notes,beat,startAt),recording,recordingsByLine:justSing?null:learnedRecordings,lineSegments:justSing?linePlaybackSegments(lines.map(line=>line.indices.length),beat):null,onError:()=>setError('Playback could not start. Try again.')});
+    if(oneLine)$('session-recall-line-retry').onclick=()=>start({justSing:true,oneLine:true,lineIndex:lineNumber-1});
     if(justSing&&weakLines.length)$('session-guided-retry').onclick=()=>start();
     hostResults.scrollIntoView({block:'start'});
   }
@@ -385,10 +386,14 @@ export function createPracticeSession({sound,getSettings,onSelection}){
     $('session-stage').hidden=true;
     showResults(results,notes,scored,tolerance,options);
   }
-  async function start({justSing=false,oneLine=false}={}){
+  async function start({justSing=false,oneLine=false,lineIndex=null}={}){
     let lines;
     try{lines=readLines();}catch(error){setError(error.message);return;}
-    const selectedLineIndex=oneLine?Math.floor(Math.random()*lines.length):0;
+    if(oneLine&&lineIndex!==null&&(!Number.isInteger(lineIndex)||lineIndex<0||lineIndex>=lines.length)){
+      setError('That line is no longer available. Choose Recall one line to start a new one.');
+      return;
+    }
+    const selectedLineIndex=oneLine?(lineIndex??Math.floor(Math.random()*lines.length)):0;
     if(oneLine)lines=[lines[selectedLineIndex]];
     stop();refreshPreview();const token=++runId;
     $('session-error').hidden=true;$('session-stage').hidden=false;$('session-results').hidden=true;$('session-results').innerHTML='';$('session-line-feedback').hidden=true;
