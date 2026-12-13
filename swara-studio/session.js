@@ -280,9 +280,33 @@ export function createPracticeSession({sound,getSettings,onSelection}){
       sound.scheduleClickTrack(startAt,beat,asked.line.indices.length,0);
       await waitUntil(startAt+asked.line.indices.length*beat,token);
       $('session-count').textContent='Which line did you hear?';
-      $('session-sequence').innerHTML=distinct.map(({line,index})=>`<button type="button" class="session-line-choice" data-identify-line="${index}"><b>Line ${index+1}</b><span>${line.indices.map(i=>swaraLabel(notes[i])).join(' · ')}</span></button>`).join('');
+      $('session-sequence').innerHTML=`<div class="session-identify-replay"><button id="session-identify-replay" class="secondary-button" type="button">Play again</button></div>`+distinct.map(({line,index})=>`<button type="button" class="session-line-choice" data-identify-line="${index}"><b>Line ${index+1}</b><span>${line.indices.map(i=>swaraLabel(notes[i])).join(' · ')}</span></button>`).join('');
       highlightOctaveDots($('session-sequence'));
-      $('session-sequence').querySelectorAll('[data-identify-line]').forEach(button=>button.onclick=()=>{
+      const choices=[...$('session-sequence').querySelectorAll('[data-identify-line]')];
+      const replay=$('session-identify-replay');
+      replay.onclick=async()=>{
+        if(token!==runId||replay.disabled)return;
+        replay.disabled=true;
+        choices.forEach(button=>button.disabled=true);
+        $('session-count').textContent='Playing the line again';
+        try{
+          await sound.unlock();
+          if(token!==runId)return;
+          const replayAt=sound.ctx.currentTime+.1;
+          scheduleLine(asked.line,notes,beat,replayAt);
+          sound.scheduleClickTrack(replayAt,beat,asked.line.indices.length,0);
+          await waitUntil(replayAt+asked.line.indices.length*beat,token);
+        }catch(error){
+          if(token===runId&&error.name!=='AbortError')setError(error.message||'The line could not play.');
+        }finally{
+          if(token===runId){
+            replay.disabled=false;
+            choices.forEach(button=>button.disabled=false);
+            $('session-count').textContent='Which line did you hear?';
+          }
+        }
+      };
+      choices.forEach(button=>button.onclick=()=>{
         if(token!==runId)return;
         const chosen=distinct.find(item=>item.index===Number(button.dataset.identifyLine));
         const correct=chosen.index===asked.index,score=correct?100:0;
