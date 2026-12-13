@@ -603,3 +603,6 @@ body.hide-note-callouts :is(#session-view,#sarali-view,#alankara-view) .line-liv
 .feedback-note-circle span,.session-result-lines .feedback-note-circle span{position:relative;z-index:1;text-align:center;color:#254735;font-size:13px;font-weight:700}
 .feedback-note-cell strong,.session-result-lines .feedback-note-cell strong{white-space:normal;font-size:10px;line-height:1.2;color:#355a3d}
 .pattern-line-feedback .feedback-circle-details{flex-basis:100%;width:100%;margin:2px 0 0}
+
+.session-identify-replay{grid-column:1/-1;display:flex;margin-bottom:3px}
+.session-identify-replay .secondary-button{height:36px}
