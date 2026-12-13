@@ -10,6 +10,7 @@ import {createLineRecordings} from './line-recordings.js?v=20261211-8';
 import {bestLineAttempts,summarizeLineScores,lineScoreSummaryMarkup} from './score-summary.js?v=20261206-1';
 import {recordScore,saveLongTermScore,phraseExerciseId} from './score-journal.js?v=20261206-3';
 import {highlightOctaveDots,setOctaveText} from './octave-notation.js?v=20261211-5';
+import {createRecallStart} from './recall-start.js?v=20261213-1';
 
 const STORAGE_KEY='swara-studio-custom-session-v1';
 const SAVED_KEY='swara-studio-saved-exercises-v1';
@@ -84,6 +85,7 @@ export const shouldRepeatLine=(score,attempt)=>score<PASSING_LINE_SCORE&&attempt
 
 export function createPracticeSession({sound,getSettings,onSelection}){
   const host=document.getElementById('session-view');
+  const recallStartCue=createRecallStart();
   const defaults=()=>({base:getSettings().base,raga:getSettings().raga,tempo:25,notes:'',name:'',savedId:null,source:''});
   let savedExercises=[];
   try{
@@ -118,8 +120,8 @@ export function createPracticeSession({sound,getSettings,onSelection}){
       <div id="session-swatches" class="session-swatches" aria-label="Add a swara"></div>
       <div class="session-save-row"><label for="session-name">Exercise name<input id="session-name" type="text" maxlength="60" placeholder="e.g., Mohanam ascent"></label><button id="session-save" class="secondary-button" type="button">Save exercise</button></div>
       <p id="session-error" class="session-error" role="alert" hidden></p>
-      <div class="session-actions"><button id="session-play" class="primary-button" type="button">Learn</button><button id="session-identify" class="secondary-button" type="button" ${state.source===WARMUP_TITLE?'hidden':''}>Identify a line</button><button id="session-just-sing" class="secondary-button" type="button">${state.source===WARMUP_TITLE?'Recall':'Recall all'}</button><button id="session-recall-line" class="secondary-button" type="button" ${state.source===WARMUP_TITLE?'hidden':''}>Recall one line</button><button id="session-stop" class="secondary-button" type="button" disabled>Stop</button><label class="session-mic-label"><input id="session-mic" type="checkbox"> Show note</label></div>
-      <p id="session-status" class="session-status" role="status">Learn: hear and sing each line. Identify: hear a line and choose it. Recall: sing at the set tempo.</p>
+      <div class="session-actions"><button id="session-play" class="primary-button" type="button">Learn</button><button id="session-identify" class="secondary-button" type="button" ${state.source===WARMUP_TITLE?'hidden':''}>Identify a line</button><button id="session-just-sing" class="secondary-button" type="button">${state.source===WARMUP_TITLE?'Recall':'Recall all'}</button><button id="session-recall-line" class="secondary-button" type="button" ${state.source===WARMUP_TITLE?'hidden':''}>Recall one line</button><button id="session-recall-start" class="primary-button" type="button" hidden>Start</button><button id="session-stop" class="secondary-button" type="button" disabled>Stop</button><label class="session-mic-label"><input id="session-mic" type="checkbox"> Show note</label></div>
+      <p id="session-status" class="session-status" role="status">Learn: hear and sing each line. Identify: hear a line and choose it. Recall: press Start when ready, then sing at the set tempo.</p>
       <div id="session-stage" class="session-stage"><div class="session-stage-top"><span class="label">CURRENT SWARA</span><span id="session-count">—</span></div><strong id="session-current">—</strong>${liveReadoutMarkup('session')}<div id="session-line-feedback" class="pattern-line-feedback" role="status" aria-live="polite" hidden></div><div id="session-sequence" class="session-sequence"></div><div class="session-progress"><i id="session-progress-fill"></i></div></div><div id="session-results" class="session-results" hidden></div></div>`;
     $('session-base').value=String(state.base);$('session-raga').value=state.raga;$('session-tempo').value=String(state.tempo);$('session-notes').value=state.notes;$('session-name').value=state.name||'';
     $('session-base').onchange=()=>{state.base=Number($('session-base').value);save();refreshPreview();onSelection?.({base:state.base,raga:state.raga});};
@@ -203,7 +205,7 @@ export function createPracticeSession({sound,getSettings,onSelection}){
     return lines;
   }
   function refreshPreview(){
-    if(!running){$('session-stage').hidden=false;$('session-current').textContent='—';$('session-progress-fill').style.width='0';clearLiveReadout(host,'session');previousMidi=null;$('session-status').textContent='Learn: hear and sing each line. Identify: hear a line and choose it. Recall: sing at the set tempo.';$('session-line-feedback').hidden=true;$('session-results').hidden=true;}
+    if(!running){$('session-stage').hidden=false;$('session-current').textContent='—';$('session-progress-fill').style.width='0';clearLiveReadout(host,'session');previousMidi=null;$('session-status').textContent='Learn: hear and sing each line. Identify: hear a line and choose it. Recall: press Start when ready, then sing at the set tempo.';$('session-line-feedback').hidden=true;$('session-results').hidden=true;}
     try{
       const lines=readLines(),notes=phraseSwaras(RAGAS[state.raga]);
       $('session-error').hidden=true;
@@ -225,7 +227,7 @@ export function createPracticeSession({sound,getSettings,onSelection}){
     });
   }
   function stop(message='',preserveRecordings=false){
-    runId++;running=false;livePhase='idle';host.classList.remove('session-practicing','session-identifying','learn-mode');cancelAnimationFrame(frame);frame=0;micController?.abort();micController=null;
+    runId++;running=false;recallStartCue.cancel();livePhase='idle';host.classList.remove('session-practicing','session-identifying','learn-mode');cancelAnimationFrame(frame);frame=0;micController?.abort();micController=null;
     feedbackStop?.();feedbackStop=null;sound.finishRecording();
     if(!preserveRecordings)lineRecordings.clear();
     if(micActive){sound.releaseMic();micActive=false;micBuffer=null;}
@@ -412,14 +414,14 @@ export function createPracticeSession({sound,getSettings,onSelection}){
       $('session-stage').scrollIntoView({block:'center'});
       if(justSing){
         const totalBeats=lines.reduce((sum,line)=>sum+line.indices.length,0);
-        const countAt=sound.ctx.currentTime+.1;
-        const singStart=sound.scheduleClickTrack(countAt,beat,totalBeats,2);
-        $('session-status').textContent=oneLine?`Ready, go, then sing line ${selectedLineIndex+1} at ${state.tempo} BPM.`:`Ready, go, then sing every line at ${state.tempo} BPM.`;
-        $('session-count').textContent='Two-beat start · Recall';
-        await waitUntil(countAt,token);
-        $('session-current').textContent='Ready';
-        await waitUntil(countAt+beat,token);
-        $('session-current').textContent='Go';
+        $('session-status').textContent=oneLine?`Line ${selectedLineIndex+1} is ready. Press Start when you are ready to sing at ${state.tempo} BPM.`:`Press Start when you are ready to sing at ${state.tempo} BPM.`;
+        $('session-count').textContent='Recall · press Start';
+        await recallStartCue.wait($('session-recall-start'));
+        if(token!==runId)return;
+        await sound.unlock();
+        if(token!==runId)return;
+        const singStart=sound.ctx.currentTime+.06;
+        sound.scheduleClickTrack(singStart,beat,totalBeats,0);
         await waitUntil(singStart,token);
         sound.startRecording();
         let elapsedBeats=0;
